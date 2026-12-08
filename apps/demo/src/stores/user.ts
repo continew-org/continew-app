@@ -1,4 +1,4 @@
-import type { AccountLoginReq, AdminUserInfo, LoginExtraOptions, LoginResp, PhoneLoginReq } from '@continew-app/admin-adapter'
+import type { AccountLoginReq, AdminUserInfo, LoginExtraOptions, LoginResp, PhoneLoginReq, SocialLoginReq } from '@continew-app/admin-adapter'
 import {
   clearSession,
   getStoredUser,
@@ -71,6 +71,12 @@ export const useUserStore = defineStore('user', () => {
     return fetchUserInfo()
   }
 
+  async function loginBySocial(req: Omit<SocialLoginReq, 'authType' | 'clientId'>) {
+    const resp = await admin.auth.loginBySocial(req)
+    applyLoginResp(resp)
+    return fetchUserInfo()
+  }
+
   function resetLocalState() {
     clearSession()
     token.value = undefined
@@ -104,6 +110,7 @@ export const useUserStore = defineStore('user', () => {
     ensureUserInfo,
     loginByAccount,
     loginByPhone,
+    loginBySocial,
     resetLocalState,
     logout,
   }

@@ -43,6 +43,18 @@
       }
     },
     {
+      "path": "pages/notice-manage/index",
+      "style": {
+        "navigationBarTitleText": "公告管理"
+      }
+    },
+    {
+      "path": "pages/notice-form/index",
+      "style": {
+        "navigationBarTitleText": "公告编辑"
+      }
+    },
+    {
       "path": "pages/profile-edit/index",
       "style": {
         "navigationBarTitleText": "编辑资料"

@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { pickRouteParam } from '@continew-app/core'
-import { onLoad } from '@dcloudio/uni-app'
+import { onLoad, onUnload } from '@dcloudio/uni-app'
 import { computed, reactive, ref } from 'vue'
 import { admin } from '@/api/admin'
 import { feedback } from '@/api/feedback'
@@ -20,6 +20,9 @@ const captchaEnabled = ref(false)
 const captchaImg = ref('')
 const captchaUuid = ref('')
 const captchaLoading = ref(false)
+const smsCooldown = ref(0)
+const smsSending = ref(false)
+let smsTimer: ReturnType<typeof setInterval> | null = null
 
 const accountForm = reactive({
   tenantCode: '',
@@ -62,6 +65,76 @@ onLoad(() => {
   void tenantStore.initTenantStatus()
   void loadCaptcha()
 })
+
+onUnload(() => {
+  if (smsTimer) {
+    clearInterval(smsTimer)
+    smsTimer = null
+  }
+})
+
+function startSmsCooldown() {
+  smsCooldown.value = 60
+  if (smsTimer)
+    clearInterval(smsTimer)
+  smsTimer = setInterval(() => {
+    smsCooldown.value -= 1
+    if (smsCooldown.value <= 0 && smsTimer) {
+      clearInterval(smsTimer)
+      smsTimer = null
+    }
+  }, 1000)
+}
+
+async function onSendSms() {
+  if (smsSending.value || smsCooldown.value > 0)
+    return
+  const phone = phoneForm.phone.trim()
+  if (!/^1\d{10}$/.test(phone)) {
+    feedback.error('请输入有效的 11 位手机号')
+    return
+  }
+  smsSending.value = true
+  try {
+    await admin.captcha.getSmsCaptcha(phone)
+    feedback.success('短信验证码已发送')
+    startSmsCooldown()
+  }
+  catch (err) {
+    feedback.error(toErrorMessage(err, '发送验证码失败（请确认后端短信配置）'))
+  }
+  finally {
+    smsSending.value = false
+  }
+}
+
+// #ifdef MP-WEIXIN
+function onWechatLogin() {
+  if (submitting.value)
+    return
+  uni.login({
+    provider: 'weixin',
+    success: async ({ code }) => {
+      if (!code) {
+        feedback.error('未获取到微信登录 code')
+        return
+      }
+      submitting.value = true
+      try {
+        await userStore.loginBySocial({ source: 'wechat_mini', code })
+        finishLogin()
+      }
+      catch (err) {
+        feedback.error(toErrorMessage(err, '微信登录失败（请确认后端社交登录配置）'))
+      }
+      finally {
+        submitting.value = false
+      }
+    },
+    fail: () => feedback.error('微信登录调用失败，请检查小程序 appid 配置'),
+  })
+}
+// #endif
 
 function finishLogin() {
   feedback.success('登录成功')
@@ -213,8 +286,21 @@ async function onPhoneLogin() {
             <wd-input v-model="phoneForm.tenantCode" placeholder="租户编码（默认平台租户可留空）" clearable />
           </view>
           <wd-input v-model="phoneForm.phone" placeholder="手机号" type="number" clearable />
-          <view class="mt-2">
-            <wd-input v-model="phoneForm.captcha" placeholder="短信验证码" clearable />
+          <view class="mt-2 flex flex-row items-center">
+            <view class="flex-1">
+              <wd-input v-model="phoneForm.captcha" placeholder="短信验证码" clearable />
+            </view>
+            <view class="ml-3 shrink-0">
+              <wd-button
+                size="small"
+                variant="plain"
+                :loading="smsSending"
+                :disabled="smsCooldown > 0"
+                @click="onSendSms"
+              >
+                {{ smsCooldown > 0 ? `${smsCooldown}s 后重发` : '获取验证码' }}
+              </wd-button>
+            </view>
           </view>
           <view class="mt-6">
             <wd-button block :loading="submitting" @click="onPhoneLogin">
@@ -223,6 +309,21 @@ async function onPhoneLogin() {
           </view>
         </template>
       </view>
+
+      <!-- #ifdef MP-WEIXIN -->
+      <view class="mt-6 flex flex-row items-center">
+        <view class="h-px flex-1 bg-divider" />
+        <text class="type-caption mx-3 text-placeholder">
+          其他登录方式
+        </text>
+        <view class="h-px flex-1 bg-divider" />
+      </view>
+      <view class="mt-4">
+        <wd-button block variant="plain" :loading="submitting" @click="onWechatLogin">
+          微信一键登录
+        </wd-button>
+      </view>
+      <!-- #endif -->
 
       <view class="mt-8 text-center">
         <text class="type-caption block text-placeholder">

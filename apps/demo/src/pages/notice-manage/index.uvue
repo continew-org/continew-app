@@ -1,0 +1,175 @@
+<script setup lang="ts">
+import type { NoticeResp } from '@continew-app/admin-adapter'
+import { confirmDelete, useDict, useList } from '@continew-app/core'
+import { onReachBottom, onShow } from '@dcloudio/uni-app'
+import { ref } from 'vue'
+import { admin, dictManager } from '@/api/admin'
+import { feedback } from '@/api/feedback'
+import { useUserStore } from '@/stores/user'
+import { routeGuard } from '@/utils/auth'
+import { consumeNoticeListDirty } from '@/utils/notice-sync'
+
+const userStore = useUserStore()
+const keyword = ref('')
+const query = ref<{ title?: string, type?: string }>({})
+let searchTimer: ReturnType<typeof setTimeout> | null = null
+
+const { dicts, refresh: refreshDicts } = useDict(dictManager, ['notice_type'], { immediate: false })
+
+const { list, loading, finished, error, loadMore, refresh } = useList<NoticeResp, { title?: string, type?: string }>({
+  fetcher: (page, size, q) => admin.notice.listNotices({ page, size, title: q.title, type: q.type }),
+  size: 10,
+  query,
+  immediate: false,
+})
+
+let initialized = false
+
+onShow(() => {
+  if (!routeGuard.ensureAuth('/pages/notice-manage/index'))
+    return
+  void refreshDicts(false)
+  if (!initialized || consumeNoticeListDirty()) {
+    initialized = true
+    void refresh()
+  }
+})
+
+onReachBottom(() => {
+  void loadMore()
+})
+
+function onSearchChange({ value }: { value: string }) {
+  keyword.value = value
+  if (searchTimer)
+    clearTimeout(searchTimer)
+  searchTimer = setTimeout(() => {
+    query.value = { ...query.value, title: value.trim() || undefined }
+  }, 300)
+}
+
+function onSearchClear() {
+  keyword.value = ''
+  query.value = { ...query.value, title: undefined }
+}
+
+function onSelectType(type?: string) {
+  query.value = { ...query.value, type: query.value.type === type ? undefined : type }
+}
+
+function goCreate() {
+  uni.navigateTo({ url: '/pages/notice-form/index' })
+}
+
+function goEdit(item: NoticeResp) {
+  uni.navigateTo({ url: `/pages/notice-form/index?id=${item.id}` })
+}
+
+function goDetail(item: NoticeResp) {
+  uni.navigateTo({ url: `/pages/message-detail/index?kind=notice&id=${item.id}` })
+}
+
+async function onDelete(item: NoticeResp) {
+  if (!(await confirmDelete({ content: `确定删除公告「${item.title}」吗？` })))
+    return
+  try {
+    await admin.notice.deleteNotices([item.id])
+    feedback.success('公告已删除')
+    void refresh()
+  }
+  catch {
+    // 统一错误提示由请求层处理
+  }
+}
+</script>
+
+<template>
+  <DemoTheme>
+    <view class="px-4 pb-8 pt-3">
+      <view class="mb-3 overflow-hidden rounded-card bg-card shadow-card">
+        <wd-search
+          v-model="keyword"
+          placeholder="搜索公告标题"
+          hide-cancel
+          @change="onSearchChange"
+          @clear="onSearchClear"
+        />
+      </view>
+
+      <view class="mb-4 flex flex-row flex-wrap items-center justify-between">
+        <view class="flex flex-row flex-wrap items-center">
+          <view
+            class="mb-2 mr-2 rounded-pill px-3 py-1"
+            :class="!query.type ? 'bg-brand' : 'bg-card shadow-card'"
+            @click="onSelectType(undefined)"
+          >
+            <text class="type-caption" :class="!query.type ? 'text-on-brand' : 'text-secondary'">
+              全部
+            </text>
+          </view>
+          <view
+            v-for="opt in dicts.notice_type.value"
+            :key="opt.value"
+            class="mb-2 mr-2 rounded-pill px-3 py-1"
+            :class="query.type === String(opt.value) ? 'bg-brand' : 'bg-card shadow-card'"
+            @click="onSelectType(String(opt.value))"
+          >
+            <text class="type-caption" :class="query.type === String(opt.value) ? 'text-on-brand' : 'text-secondary'">
+              {{ opt.label }}
+            </text>
+          </view>
+        </view>
+        <cm-auth :permissions="userStore.permissions" required="system:notice:create">
+          <view class="mb-2">
+            <wd-button size="small" @click="goCreate">
+              新增公告
+            </wd-button>
+          </view>
+        </cm-auth>
+      </view>
+
+      <cm-page
+        :loading="loading && list.length === 0"
+        :error="error"
+        :empty="!loading && list.length === 0"
+        empty-text="暂无符合条件的公告"
+        :show-footer="list.length > 0"
+        :loading-more="loading && list.length > 0"
+        :finished="finished"
+        @retry="refresh"
+        @load-more="loadMore"
+      >
+        <wd-swipe-action
+          v-for="item in list"
+          :key="item.id"
+          custom-class="mb-3 overflow-hidden rounded-card bg-card shadow-card"
+        >
+          <wd-cell
+            :title="item.title"
+            :label="`${item.createUserString || '系统'} · ${item.createTime}`"
+            is-link
+            @click="goDetail(item)"
+          >
+            <template #default>
+              <cm-dict-tag :options="dicts.notice_type.value" :value="item.type" />
+            </template>
+          </wd-cell>
+          <template #right>
+            <view class="h-full flex flex-row items-stretch">
+              <cm-auth :permissions="userStore.permissions" required="system:notice:update">
+                <wd-button custom-style="height:100%;width:72px;border-radius:0;" variant="plain" @click="goEdit(item)">
+                  编辑
+                </wd-button>
+              </cm-auth>
+              <cm-auth :permissions="userStore.permissions" required="system:notice:delete">
+                <wd-button custom-style="height:100%;width:72px;border-radius:0;" type="danger" @click="onDelete(item)">
+                  删除
+                </wd-button>
+              </cm-auth>
+            </view>
+          </template>
+        </wd-swipe-action>
+      </cm-page>
+    </view>
+  </DemoTheme>
+</template>
