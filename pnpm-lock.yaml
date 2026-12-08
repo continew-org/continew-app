@@ -490,6 +490,25 @@ importers:
         specifier: 'catalog:'
         version: 2.2.12(typescript@5.9.3)
 
+  packages/admin-adapter:
+    dependencies:
+      '@continew-app/core':
+        specifier: workspace:*
+        version: link:../core
+    devDependencies:
+      '@dcloudio/types':
+        specifier: 'catalog:'
+        version: 3.4.32
+      '@types/node':
+        specifier: 'catalog:'
+        version: 22.20.4
+      typescript:
+        specifier: 'catalog:'
+        version: 5.9.3
+      vitest:
+        specifier: 'catalog:'
+        version: 3.2.7(@types/debug@4.1.13)(@types/node@22.20.4)(jiti@2.7.0)(jsdom@16.7.0(supports-color@8.1.1))(sass-embedded@1.104.1)(sass@1.104.1)(supports-color@8.1.1)(terser@5.51.2)(tsx@4.23.15)(yaml@2.9.1)
+
   packages/core:
     dependencies:
       vue:
