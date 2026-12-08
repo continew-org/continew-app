@@ -1,0 +1,158 @@
+/* ==========================================================================
+ * Modern Surface & Component Polish
+ * ==========================================================================
+ * 补足原子类难以表达的视觉层次（渐变底、氛围光晕、精工卡片描边、统一输入框容器）
+ * ========================================================================== */
+
+.cm-aura-bg {
+  background-image: var(--cm-hero-aura);
+  background-repeat: no-repeat;
+}
+
+.cm-brand-gradient {
+  background-image: var(--cm-brand-gradient);
+}
+
+.cm-surface-card {
+  background-color: var(--cm-bg-card);
+  border: 1px solid var(--cm-border);
+  border-radius: var(--cm-radius-lg);
+  box-shadow: var(--cm-elevation-1);
+}
+
+.cm-surface-panel {
+  background-color: var(--cm-bg-card);
+  border: 1px solid var(--cm-border);
+  border-radius: var(--cm-radius-xl);
+  box-shadow: var(--cm-elevation-2);
+}
+
+.cm-field {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  min-height: 48px;
+  padding: 0 14px;
+  background-color: var(--cm-bg-sunken);
+  border: 1px solid var(--cm-border);
+  border-radius: var(--cm-radius-md);
+  box-sizing: border-box;
+}
+
+.cm-field-area {
+  padding: 10px 14px;
+  background-color: var(--cm-bg-sunken);
+  border: 1px solid var(--cm-border);
+  border-radius: var(--cm-radius-md);
+  box-sizing: border-box;
+}
+
+.cm-segment {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  padding: 4px;
+  background-color: var(--cm-bg-sunken);
+  border: 1px solid var(--cm-border);
+  border-radius: var(--cm-radius-md);
+}
+
+.cm-segment-item {
+  flex: 1;
+  height: 36px;
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  justify-content: center;
+  border-radius: 9px;
+  transition: background-color var(--cm-duration-fast) var(--cm-ease-out);
+}
+
+.cm-segment-item-active {
+  background-color: var(--cm-bg-card);
+  border: 1px solid var(--cm-border);
+  box-shadow: var(--cm-elevation-1);
+}
+
+.cm-captcha-frame {
+  height: 48px;
+  width: 118px;
+  flex-shrink: 0;
+  border-radius: var(--cm-radius-md);
+  border: 1px solid var(--cm-border-strong);
+  overflow: hidden;
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  justify-content: center;
+  background-color: var(--cm-bg-sunken);
+}
+
+/* 暗色模式下给白底图形验证码做温和降亮，避免刺眼白块割裂暗色卡片 */
+.wot-theme-dark .cm-captcha-img {
+  filter: brightness(0.92) contrast(1.06);
+}
+
+/* 让嵌入 .cm-field 内的 wd-input / wd-textarea 背景透明无双层底线 */
+.cm-field .wd-input,
+.cm-field-area .wd-textarea {
+  background-color: transparent !important;
+  padding: 0 !important;
+}
+
+.cm-field .wd-icon {
+  color: var(--wot-text-placeholder) !important;
+}
+
+.cm-field .wd-input::after,
+.cm-field-area .wd-textarea::after {
+  display: none !important;
+}
+
+/* 自定义安全区顶栏 */
+.cm-safe-top {
+  padding-top: calc(var(--status-bar-height, 0px) + 16px);
+}
+
+/* 底部悬浮感精工 TabBar 适配 */
+.cm-tabbar-wrap .wd-tabbar {
+  background-color: var(--cm-bg-tabbar) !important;
+  border-top: 1px solid var(--cm-border) !important;
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
+}
+
+/* 选中态卡片高亮（覆盖 .cm-surface-card 默认描边与背景） */
+.cm-card-selected {
+  background-color: var(--cm-primary-soft) !important;
+  border-color: var(--cm-primary) !important;
+}
+
+/* 语义图标着色：穿透 wd-icon 内部默认色，统一三端视觉层级 */
+.cm-icon-brand .wd-icon {
+  color: var(--cm-primary) !important;
+}
+
+.cm-icon-success .wd-icon {
+  color: var(--wot-success) !important;
+}
+
+.cm-icon-warning .wd-icon {
+  color: var(--wot-warning) !important;
+}
+
+.cm-icon-danger .wd-icon {
+  color: var(--wot-danger) !important;
+}
+
+.cm-icon-purple .wd-icon {
+  color: var(--cm-accent-purple) !important;
+}
+
+.cm-icon-muted .wd-icon {
+  color: var(--wot-text-placeholder) !important;
+}
+
+.cm-icon-on-brand .wd-icon {
+  color: var(--cm-on-primary) !important;
+}

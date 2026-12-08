@@ -1,7 +1,7 @@
 import type { ComponentResolver } from '@uni-helper/vite-plugin-uni-components'
 import { kebabCase } from '@uni-helper/vite-plugin-uni-components'
 
-/** Wot UI v2 组件自动解析（与官方 starter / 文档一致） */
+/** Wot UI X 组件自动解析（uni-app x Vapor） */
 export function WotResolver(): ComponentResolver {
   return {
     type: 'component',
@@ -10,7 +10,7 @@ export function WotResolver(): ComponentResolver {
         const compName = kebabCase(name)
         return {
           name,
-          from: `@wot-ui/ui/components/${compName}/${compName}.vue`,
+          from: `@wot-ui/x/components/${compName}/${compName}.vue`,
         }
       }
     },

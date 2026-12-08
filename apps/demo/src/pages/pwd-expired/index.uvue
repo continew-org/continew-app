@@ -1,0 +1,131 @@
+<script setup lang="ts">
+import { pickRouteParam, safeBack } from '@continew-app/core'
+import { onLoad } from '@dcloudio/uni-app'
+import { reactive, ref } from 'vue'
+import { admin } from '@/api/admin'
+import { feedback } from '@/api/feedback'
+import { useUserStore } from '@/stores/user'
+
+const userStore = useUserStore()
+const forced = ref(false)
+const submitting = ref(false)
+
+const form = reactive({
+  oldPassword: '',
+  newPassword: '',
+  confirmPassword: '',
+})
+
+onLoad(() => {
+  forced.value = pickRouteParam('force') === '1'
+})
+
+async function onSubmit() {
+  if (submitting.value)
+    return
+  if (!form.oldPassword.trim()) {
+    feedback.error('请输入当前密码')
+    return
+  }
+  if (form.newPassword.length < 8) {
+    feedback.error('新密码长度至少 8 位')
+    return
+  }
+  if (form.newPassword !== form.confirmPassword) {
+    feedback.error('两次输入的新密码不一致')
+    return
+  }
+
+  submitting.value = true
+  try {
+    await admin.userProfile.updatePassword({
+      oldPassword: form.oldPassword,
+      newPassword: form.newPassword,
+    })
+    feedback.success('密码修改成功，请重新登录')
+    await userStore.logout()
+    uni.reLaunch({ url: '/pages/login/index' })
+  }
+  catch {
+    // 统一错误提示由请求层处理
+  }
+  finally {
+    submitting.value = false
+  }
+}
+
+function onCancel() {
+  safeBack('/pages/profile/index')
+}
+</script>
+
+<template>
+  <DemoTheme>
+    <view class="px-5 pb-10 pt-5">
+      <view v-if="forced" class="cm-icon-warning mb-4 flex flex-row items-start rounded-card bg-warning-soft p-4">
+        <wd-icon name="info-circle" size="18px" custom-class="mr-2.5 mt-0.5" />
+        <view class="flex-1">
+          <text class="type-label block text-main">
+            密码已过期
+          </text>
+          <text class="type-caption mt-1 block text-secondary">
+            为了保障账号安全，请先更新登录密码后再继续使用。
+          </text>
+        </view>
+      </view>
+
+      <view class="mb-4">
+        <text class="type-page-title block text-main">
+          修改登录密码
+        </text>
+        <text class="type-caption mt-1 block text-secondary">
+          建议使用 8 位以上字母与数字组合
+        </text>
+      </view>
+
+      <view class="cm-surface-panel p-5">
+        <view class="cm-field">
+          <wd-icon name="lock" size="18px" custom-class="mr-3 text-placeholder" />
+          <view class="flex-1">
+            <wd-input v-model="form.oldPassword" placeholder="当前密码" show-password clearable no-border />
+          </view>
+        </view>
+
+        <view class="cm-field mt-3">
+          <wd-icon name="safe" size="18px" custom-class="mr-3 text-placeholder" />
+          <view class="flex-1">
+            <wd-input v-model="form.newPassword" placeholder="新密码（至少 8 位）" show-password clearable no-border />
+          </view>
+        </view>
+
+        <view class="cm-field mt-3">
+          <wd-icon name="check-circle" size="18px" custom-class="mr-3 text-placeholder" />
+          <view class="flex-1">
+            <wd-input v-model="form.confirmPassword" placeholder="再次输入新密码" show-password clearable no-border />
+          </view>
+        </view>
+
+        <view class="mt-6">
+          <wd-button
+            block
+            :loading="submitting"
+            custom-style="height:48px;border-radius:12px;font-size:15px;font-weight:600;"
+            @click="onSubmit"
+          >
+            确认更新
+          </wd-button>
+        </view>
+        <view v-if="!forced" class="mt-3">
+          <wd-button
+            block
+            variant="plain"
+            custom-style="height:46px;border-radius:12px;"
+            @click="onCancel"
+          >
+            返回
+          </wd-button>
+        </view>
+      </view>
+    </view>
+  </DemoTheme>
+</template>

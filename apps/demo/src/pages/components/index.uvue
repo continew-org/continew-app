@@ -1,0 +1,147 @@
+<script setup lang="ts">
+import type { CmDictTagOption } from '@continew-app/ui'
+import { confirmDelete } from '@continew-app/core'
+import { feedback } from '@/api/feedback'
+import { useTheme } from '@/composables/use-theme'
+
+const { isDark, toggleTheme } = useTheme()
+
+const demoDictOptions: CmDictTagOption[] = [
+  { label: '已发布', value: 1, extra: 'success' },
+  { label: '审核中', value: 2, extra: 'warning' },
+  { label: '已停用', value: 3, extra: 'danger' },
+  { label: '置顶通知', value: 4, extra: 'primary' },
+]
+
+const samplePermissions = ['system:user:list']
+
+async function onDemoConfirm() {
+  if (await confirmDelete({ content: '确认执行删除操作？' })) {
+    feedback.success('已确认')
+  }
+}
+</script>
+
+<template>
+  <DemoTheme>
+    <view class="px-5 pb-10 pt-5">
+      <!-- 主题切换栏 -->
+      <view class="cm-surface-panel flex flex-row items-center justify-between p-5">
+        <view>
+          <text class="type-title block text-main">
+            设计系统预览
+          </text>
+          <text class="type-caption mt-1 block text-secondary">
+            当前主题：{{ isDark ? '深色 Obsidian' : '浅色 Alabaster' }}
+          </text>
+        </view>
+        <view
+          class="cm-icon-brand flex flex-row items-center rounded-pill bg-brand-soft px-3.5 py-2"
+          @click="toggleTheme"
+        >
+          <wd-icon :name="isDark ? 'sun' : 'moon'" size="16px" custom-class="mr-1.5" />
+          <text class="type-caption text-brand">
+            切换主题
+          </text>
+        </view>
+      </view>
+
+      <!-- 表面层级 -->
+      <text class="type-caption mb-2.5 mt-6 block px-1 text-secondary">
+        表面与语义色板
+      </text>
+      <view class="cm-surface-card p-4">
+        <view class="flex flex-row">
+          <view class="mr-2 h-14 flex flex-1 flex-col items-center justify-center rounded-xl bg-brand">
+            <text class="type-caption text-on-brand">
+              Brand
+            </text>
+          </view>
+          <view class="mx-1 h-14 flex flex-1 flex-col items-center justify-center rounded-xl bg-brand-soft">
+            <text class="type-caption text-brand">
+              Soft
+            </text>
+          </view>
+          <view class="ml-2 h-14 flex flex-1 flex-col items-center justify-center rounded-xl border border-line border-solid bg-sunken">
+            <text class="type-caption text-secondary">
+              Sunken
+            </text>
+          </view>
+        </view>
+      </view>
+
+      <!-- 字典标签 -->
+      <text class="type-caption mb-2.5 mt-6 block px-1 text-secondary">
+        字典标签（CmDictTag）
+      </text>
+      <view class="cm-surface-card flex flex-row flex-wrap p-4">
+        <view v-for="item in demoDictOptions" :key="item.value" class="mb-2 mr-2">
+          <cm-dict-tag :options="demoDictOptions" :value="item.value" />
+        </view>
+      </view>
+
+      <!-- 权限容器 -->
+      <text class="type-caption mb-2.5 mt-6 block px-1 text-secondary">
+        权限控制（CmAuth）
+      </text>
+      <view class="cm-surface-card p-4">
+        <cm-auth :permissions="samplePermissions" required="system:user:list">
+          <view class="cm-icon-success flex flex-row items-center rounded-xl bg-success-soft px-3.5 py-2.5">
+            <wd-icon name="check-circle" size="16px" custom-class="mr-2" />
+            <text class="type-caption text-main">
+              已授权：system:user:list 正常展示
+            </text>
+          </view>
+        </cm-auth>
+        <cm-auth :permissions="samplePermissions" required="system:user:delete">
+          <text class="type-caption text-danger">
+            未授权不会展示
+          </text>
+          <template #fallback>
+            <view class="cm-icon-muted mt-2.5 flex flex-row items-center rounded-xl bg-sunken px-3.5 py-2.5">
+              <wd-icon name="lock" size="16px" custom-class="mr-2" />
+              <text class="type-caption text-secondary">
+                未授权：system:user:delete 已回退占位
+              </text>
+            </view>
+          </template>
+        </cm-auth>
+      </view>
+
+      <!-- 交互反馈 -->
+      <text class="type-caption mb-2.5 mt-6 block px-1 text-secondary">
+        反馈与确认
+      </text>
+      <view class="cm-surface-card flex flex-row p-4">
+        <view class="mr-2 flex-1">
+          <wd-button
+            block
+            custom-style="height:42px;border-radius:10px;"
+            @click="feedback.success('操作成功')"
+          >
+            成功反馈
+          </wd-button>
+        </view>
+        <view class="ml-2 flex-1">
+          <wd-button
+            block
+            type="danger"
+            variant="plain"
+            custom-style="height:42px;border-radius:10px;"
+            @click="onDemoConfirm"
+          >
+            删除确认
+          </wd-button>
+        </view>
+      </view>
+
+      <!-- 空态 -->
+      <text class="type-caption mb-2.5 mt-6 block px-1 text-secondary">
+        空态占位（CmEmpty）
+      </text>
+      <view class="cm-surface-card">
+        <cm-empty text="暂无相关数据" />
+      </view>
+    </view>
+  </DemoTheme>
+</template>

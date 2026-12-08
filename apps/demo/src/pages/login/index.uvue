@@ -1,0 +1,426 @@
+<script setup lang="ts">
+import { pickRouteParam } from '@continew-app/core'
+import { onLoad, onUnload } from '@dcloudio/uni-app'
+import { computed, reactive, ref } from 'vue'
+import { admin } from '@/api/admin'
+import { feedback } from '@/api/feedback'
+import { useTheme } from '@/composables/use-theme'
+import { useAppStore } from '@/stores/app'
+import { useTenantStore } from '@/stores/tenant'
+import { useUserStore } from '@/stores/user'
+
+const appStore = useAppStore()
+const tenantStore = useTenantStore()
+const userStore = useUserStore()
+const { isDark, toggleTheme } = useTheme()
+
+const loginTab = ref<'account' | 'phone'>('account')
+const submitting = ref(false)
+const redirect = ref('')
+const showTenantInput = ref(false)
+
+const captchaEnabled = ref(false)
+const captchaImg = ref('')
+const captchaUuid = ref('')
+const captchaLoading = ref(false)
+const smsCooldown = ref(0)
+const smsSending = ref(false)
+let smsTimer: ReturnType<typeof setInterval> | null = null
+
+const accountForm = reactive({
+  tenantCode: '',
+  username: '',
+  password: '',
+  captcha: '',
+})
+
+const phoneForm = reactive({
+  tenantCode: '',
+  phone: '',
+  captcha: '',
+})
+
+const tenantSupported = computed(() => tenantStore.tenantEnabled)
+
+async function loadCaptcha() {
+  if (captchaLoading.value)
+    return
+  captchaLoading.value = true
+  try {
+    const res = await admin.captcha.getImageCaptcha()
+    captchaEnabled.value = Boolean(res.isEnabled)
+    captchaUuid.value = res.uuid || ''
+    captchaImg.value = res.img || ''
+    accountForm.captcha = ''
+  }
+  catch {
+    captchaEnabled.value = false
+  }
+  finally {
+    captchaLoading.value = false
+  }
+}
+
+onLoad(() => {
+  const raw = pickRouteParam('redirect')
+  redirect.value = raw ? decodeURIComponent(raw) : ''
+  void appStore.initSiteOptions()
+  void tenantStore.initTenantStatus()
+  void loadCaptcha()
+})
+
+onUnload(() => {
+  if (smsTimer) {
+    clearInterval(smsTimer)
+    smsTimer = null
+  }
+})
+
+function startSmsCooldown() {
+  smsCooldown.value = 60
+  if (smsTimer)
+    clearInterval(smsTimer)
+  smsTimer = setInterval(() => {
+    smsCooldown.value -= 1
+    if (smsCooldown.value <= 0 && smsTimer) {
+      clearInterval(smsTimer)
+      smsTimer = null
+    }
+  }, 1000)
+}
+
+async function onSendSms() {
+  if (smsSending.value || smsCooldown.value > 0)
+    return
+  const phone = phoneForm.phone.trim()
+  if (!/^1\d{10}$/.test(phone)) {
+    feedback.error('请输入有效的 11 位手机号')
+    return
+  }
+  smsSending.value = true
+  try {
+    await admin.captcha.getSmsCaptcha(phone)
+    feedback.success('验证码已发送')
+    startSmsCooldown()
+  }
+  catch (err) {
+    feedback.error(toErrorMessage(err, '发送验证码失败'))
+  }
+  finally {
+    smsSending.value = false
+  }
+}
+
+function fillDemoAccount() {
+  loginTab.value = 'account'
+  accountForm.username = 'admin'
+  accountForm.password = 'admin123'
+  feedback.show('已填入体验账号')
+}
+
+function finishLogin() {
+  feedback.success('登录成功')
+  uni.reLaunch({ url: redirect.value || '/pages/home/index' })
+}
+
+function toErrorMessage(err: unknown, fallback: string) {
+  return err instanceof Error ? err.message : fallback
+}
+
+async function onAccountLogin() {
+  if (submitting.value)
+    return
+  if (!accountForm.username.trim() || !accountForm.password.trim()) {
+    feedback.error('请输入用户名和密码')
+    return
+  }
+  if (captchaEnabled.value && !accountForm.captcha.trim()) {
+    feedback.error('请输入验证码')
+    return
+  }
+
+  submitting.value = true
+  try {
+    const user = await userStore.loginByAccount(
+      {
+        username: accountForm.username.trim(),
+        password: accountForm.password,
+        captcha: captchaEnabled.value ? accountForm.captcha.trim() : undefined,
+        uuid: captchaEnabled.value ? captchaUuid.value : undefined,
+      },
+      { tenantCode: tenantSupported.value ? accountForm.tenantCode.trim() || undefined : undefined },
+    )
+    if (user.pwdExpired) {
+      uni.reLaunch({ url: '/pages/pwd-expired/index?force=1' })
+      return
+    }
+    finishLogin()
+  }
+  catch (err) {
+    feedback.error(toErrorMessage(err, '登录失败，请检查账号或验证码'))
+    if (captchaEnabled.value) {
+      void loadCaptcha()
+    }
+  }
+  finally {
+    submitting.value = false
+  }
+}
+
+async function onPhoneLogin() {
+  if (submitting.value)
+    return
+  if (!phoneForm.phone.trim() || !phoneForm.captcha.trim()) {
+    feedback.error('请输入手机号与验证码')
+    return
+  }
+  submitting.value = true
+  try {
+    await userStore.loginByPhone(
+      {
+        phone: phoneForm.phone.trim(),
+        captcha: phoneForm.captcha.trim(),
+      },
+      { tenantCode: tenantSupported.value ? phoneForm.tenantCode.trim() || undefined : undefined },
+    )
+    finishLogin()
+  }
+  catch (err) {
+    feedback.error(toErrorMessage(err, '登录失败，请稍后重试'))
+  }
+  finally {
+    submitting.value = false
+  }
+}
+
+// #ifdef MP-WEIXIN
+function onWechatLogin() {
+  if (submitting.value)
+    return
+  uni.login({
+    provider: 'weixin',
+    success: async ({ code }) => {
+      if (!code) {
+        feedback.error('未获取到微信登录凭证')
+        return
+      }
+      submitting.value = true
+      try {
+        await userStore.loginBySocial({ source: 'wechat_mini', code })
+        finishLogin()
+      }
+      catch (err) {
+        feedback.error(toErrorMessage(err, '微信登录失败'))
+      }
+      finally {
+        submitting.value = false
+      }
+    },
+    fail: () => feedback.error('微信登录调用失败'),
+  })
+}
+// #endif
+</script>
+
+<template>
+  <DemoTheme>
+    <view class="cm-aura-bg cm-safe-top flex min-h-screen flex-col justify-between px-6 pb-10">
+      <view>
+        <!-- 顶部工具栏：品牌微标 + 主题快切 -->
+        <view class="flex flex-row items-center justify-between pt-2">
+          <view class="flex flex-row items-center">
+            <view class="cm-brand-gradient h-10 w-10 flex flex-row items-center justify-center rounded-xl shadow-brand">
+              <text class="type-title text-on-brand">
+                C
+              </text>
+            </view>
+            <text class="type-title ml-3 text-main">
+              {{ appStore.siteTitle }}
+            </text>
+          </view>
+          <view
+            class="h-10 w-10 flex flex-row items-center justify-center rounded-full border border-line border-solid bg-card"
+            @click="toggleTheme"
+          >
+            <wd-icon :name="isDark ? 'sun' : 'moon'" size="18px" />
+          </view>
+        </view>
+
+        <!-- 编辑式标题区 -->
+        <view class="mt-9">
+          <text class="type-display block text-main">
+            欢迎回来
+          </text>
+          <text class="type-body mt-2 block text-secondary">
+            登录你的企业工作台，同步消息、公告与权限
+          </text>
+        </view>
+
+        <!-- 登录面板 -->
+        <view class="cm-surface-panel mt-7 p-5">
+          <view class="cm-segment mb-5">
+            <view
+              class="cm-segment-item"
+              :class="loginTab === 'account' ? 'cm-segment-item-active' : ''"
+              @click="loginTab = 'account'"
+            >
+              <text class="type-label" :class="loginTab === 'account' ? 'text-main' : 'text-secondary'">
+                账号密码
+              </text>
+            </view>
+            <view
+              class="cm-segment-item"
+              :class="loginTab === 'phone' ? 'cm-segment-item-active' : ''"
+              @click="loginTab = 'phone'"
+            >
+              <text class="type-label" :class="loginTab === 'phone' ? 'text-main' : 'text-secondary'">
+                手机号
+              </text>
+            </view>
+          </view>
+
+          <template v-if="loginTab === 'account'">
+            <view class="cm-field">
+              <wd-icon name="user" size="18px" custom-class="mr-3 text-placeholder" />
+              <view class="flex-1">
+                <wd-input v-model="accountForm.username" placeholder="请输入用户名" clearable no-border />
+              </view>
+            </view>
+
+            <view class="cm-field mt-3">
+              <wd-icon name="lock" size="18px" custom-class="mr-3 text-placeholder" />
+              <view class="flex-1">
+                <wd-input v-model="accountForm.password" placeholder="请输入密码" show-password clearable no-border />
+              </view>
+            </view>
+
+            <view v-if="captchaEnabled" class="mt-3 flex flex-row items-center">
+              <view class="cm-field flex-1">
+                <wd-icon name="safe" size="18px" custom-class="mr-3 text-placeholder" />
+                <view class="flex-1">
+                  <wd-input v-model="accountForm.captcha" placeholder="验证码" clearable no-border />
+                </view>
+              </view>
+              <view class="cm-captcha-frame ml-3" @click="loadCaptcha">
+                <image
+                  v-if="captchaImg"
+                  :src="captchaImg"
+                  mode="scaleToFill"
+                  class="cm-captcha-img h-full w-full"
+                />
+                <wd-icon v-else name="refresh" size="18px" custom-class="text-secondary" />
+              </view>
+            </view>
+
+            <view v-if="tenantSupported && showTenantInput" class="cm-field mt-3">
+              <wd-icon name="link" size="18px" custom-class="mr-3 text-placeholder" />
+              <view class="flex-1">
+                <wd-input v-model="accountForm.tenantCode" placeholder="租户编码（默认平台可留空）" clearable no-border />
+              </view>
+            </view>
+
+            <view v-if="tenantSupported" class="mt-3 flex flex-row items-center justify-end">
+              <view class="py-1" @click="showTenantInput = !showTenantInput">
+                <text class="type-caption text-brand">
+                  {{ showTenantInput ? '收起租户编码' : '指定租户登录' }}
+                </text>
+              </view>
+            </view>
+
+            <view class="mt-5">
+              <wd-button
+                block
+                :loading="submitting"
+                custom-style="height:48px;border-radius:12px;font-size:15px;font-weight:600;"
+                @click="onAccountLogin"
+              >
+                登录
+              </wd-button>
+            </view>
+          </template>
+
+          <template v-else>
+            <view class="cm-field">
+              <wd-icon name="phone" size="18px" custom-class="mr-3 text-placeholder" />
+              <view class="flex-1">
+                <wd-input v-model="phoneForm.phone" placeholder="请输入手机号" type="number" clearable no-border />
+              </view>
+            </view>
+
+            <view class="mt-3 flex flex-row items-center">
+              <view class="cm-field flex-1">
+                <wd-icon name="safe" size="18px" custom-class="mr-3 text-placeholder" />
+                <view class="flex-1">
+                  <wd-input v-model="phoneForm.captcha" placeholder="短信验证码" clearable no-border />
+                </view>
+              </view>
+              <view class="ml-3 shrink-0">
+                <wd-button
+                  variant="plain"
+                  :loading="smsSending"
+                  :disabled="smsCooldown > 0"
+                  custom-style="height:48px;border-radius:12px;padding:0 14px;"
+                  @click="onSendSms"
+                >
+                  {{ smsCooldown > 0 ? `${smsCooldown}s` : '获取验证码' }}
+                </wd-button>
+              </view>
+            </view>
+
+            <view v-if="tenantSupported && showTenantInput" class="cm-field mt-3">
+              <wd-icon name="link" size="18px" custom-class="mr-3 text-placeholder" />
+              <view class="flex-1">
+                <wd-input v-model="phoneForm.tenantCode" placeholder="租户编码（选填）" clearable no-border />
+              </view>
+            </view>
+
+            <view class="mt-5">
+              <wd-button
+                block
+                :loading="submitting"
+                custom-style="height:48px;border-radius:12px;font-size:15px;font-weight:600;"
+                @click="onPhoneLogin"
+              >
+                手机号登录
+              </wd-button>
+            </view>
+          </template>
+        </view>
+
+        <!-- #ifdef MP-WEIXIN -->
+        <view class="mt-6 flex flex-row items-center">
+          <view class="h-px flex-1 bg-divider" />
+          <text class="type-caption mx-3 text-placeholder">
+            快捷方式
+          </text>
+          <view class="h-px flex-1 bg-divider" />
+        </view>
+        <view class="mt-4">
+          <wd-button
+            block
+            variant="plain"
+            :loading="submitting"
+            custom-style="height:46px;border-radius:12px;"
+            @click="onWechatLogin"
+          >
+            微信一键登录
+          </wd-button>
+        </view>
+        <!-- #endif -->
+      </view>
+
+      <!-- 底部体验账号快捷填充胶囊 -->
+      <view class="mt-8 flex flex-col items-center">
+        <view
+          class="flex flex-row items-center rounded-pill border border-line border-solid bg-card px-4 py-2"
+          @click="fillDemoAccount"
+        >
+          <view class="h-2 w-2 rounded-full bg-brand" />
+          <text class="type-caption ml-2 text-secondary">
+            体验账号 admin / admin123 · 点击填充
+          </text>
+        </view>
+      </view>
+    </view>
+  </DemoTheme>
+</template>

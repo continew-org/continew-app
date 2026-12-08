@@ -40,6 +40,13 @@ import { defineConfig } from 'unocss'
  * 用法：`class="type-title text-main"`——颜色需另配，type-* 只管字号字重行高（有色背景上写 text-white）。
  */
 export default defineConfig({
+  content: {
+    pipeline: {
+      include: [
+        /\.(uvue|vue|svelte|[jt]sx|vine.ts|mdx?|astro|elm|php|phtml|marko|html)($|\?)/,
+      ],
+    },
+  },
   theme: {
     fontFamily: {
       sans: 'Inter, -apple-system, BlinkMacSystemFont, "PingFang SC", "Noto Sans SC", "Microsoft YaHei", sans-serif',
@@ -62,8 +69,14 @@ export default defineConfig({
         'primary-soft': 'var(--cm-primary-soft)',
         'primary-soft-strong': 'var(--cm-primary-soft-strong)',
         'on-primary': 'var(--cm-on-primary)',
+        'success-soft': 'var(--cm-success-soft)',
+        'warning-soft': 'var(--cm-warning-soft)',
+        'danger-soft': 'var(--cm-danger-soft)',
+        'purple': 'var(--cm-accent-purple)',
+        'purple-soft': 'var(--cm-accent-purple-soft)',
         'bg-page': 'var(--cm-bg-page)',
         'bg-card': 'var(--cm-bg-card)',
+        'bg-elevated': 'var(--cm-bg-elevated)',
         'bg-sunken': 'var(--cm-bg-sunken)',
         'border': 'var(--cm-border)',
         'border-strong': 'var(--cm-border-strong)',
@@ -108,13 +121,19 @@ export default defineConfig({
     // 出现 bg-white 意味着暗色模式下这张卡是全亮的，等于宣布双主题失败。
     ['bg-page', 'bg-cm-bg-page'],
     ['bg-card', 'bg-cm-bg-card'],
+    ['bg-elevated', 'bg-cm-bg-elevated'],
     ['bg-sunken', 'bg-cm-bg-sunken'],
     ['bg-brand', 'bg-cm-primary'],
     ['bg-brand-soft', 'bg-cm-primary-soft'],
     ['bg-brand-soft-strong', 'bg-cm-primary-soft-strong'],
+    ['bg-success-soft', 'bg-cm-success-soft'],
+    ['bg-warning-soft', 'bg-cm-warning-soft'],
+    ['bg-danger-soft', 'bg-cm-danger-soft'],
+    ['bg-purple-soft', 'bg-cm-purple-soft'],
     ['bg-on-brand', 'bg-cm-on-primary'],
     ['bg-divider', 'bg-cm-divider'],
     ['text-brand', 'text-cm-primary'],
+    ['text-purple', 'text-cm-purple'],
     ['text-on-brand', 'text-cm-on-primary'],
     ['border-line', 'border-cm-border'],
     ['border-line-strong', 'border-cm-border-strong'],

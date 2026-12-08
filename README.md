@@ -15,23 +15,23 @@ ContiNew App 是 OpenContiNew 社区的多端工程脚手架，目标平台为 *
 它的差异化不在组件，而在**工程治理与 AI 协作**：
 
 - **AI 工程化闭环**：`AGENTS.md` 单一事实源 + 提交前真门禁（lint / typecheck / build），让 AI 写出的代码必须通过机器检查，而不只是文档约束
-- **Java 后端友好**：内置独立演示后端（Hono + Zod），统一返回体形状，后续提供 ContiNew Admin 等 Java 后端的对接适配器
-- **预封装业务组件**：`Cm*` 薄壳组件 + 组合式函数（请求层 / 会话管理 / 列表三态 / 确认反馈），AI 只能装配不能重写
-- **现代技术栈**：uni-app（Vue 3 + Vite + TS strict）+ wot-design-uni + UnoCSS（Tailwind 语法 + wot-\* 设计令牌）+ pnpm catalog 集中版本管理
+- **开箱对接 ContiNew Admin**：内置 `@continew-app/admin-adapter` 协议适配层（`R<T>` 解包、BODY 单飞刷新、多租户头、纯 TS RSA 加密、`428` 密码过期拦截、字典/权限/上传）
+- **预封装业务组件**：`Cm*` 薄壳组件（`CmPage` / `CmEmpty` / `CmAuth` / `CmDictTag` / `CmUpload`）+ 组合式函数，AI 只能装配不能重写
+- **现代技术栈**：uni-app x（Vapor 模式 + Vue 3.5 + Vite 5 + TS strict）+ `@wot-ui/x` + UnoCSS + Pinia 3 + pnpm catalog 集中版本管理
 
 ## 技术栈
 
 | 层 | 选型 |
 |:-----|:-----|
-| 跨端框架 | uni-app（Vue 3.5 + Vite 5 + TypeScript strict） |
-| UI 组件库 | wot-design-uni（Cm* 薄壳封装） |
-| 原子化 CSS | UnoCSS（presetWind4 + presetWot + presetApplet） |
-| 状态管理 | Pinia |
-| 演示后端 | Hono + Zod（独立发展，不依赖 ContiNew Admin） |
+| 跨端框架 | uni-app x（Vapor 模式 + Vue 3.5 + Vite 5 + TypeScript strict） |
+| UI 组件库 | `@wot-ui/x`（`Cm*` 薄壳封装） |
+| 原子化 CSS | UnoCSS（`presetUni` + `presetRemToPx` + `presetWot`） |
+| 状态管理 | Pinia 3 |
+| 后端适配 | `@continew-app/admin-adapter`（对接 ContiNew Admin v4/v5） |
 | 包管理 | pnpm 12（workspace + catalog 集中版本） |
-| 质量门禁 | ESLint（@antfu/eslint-config）+ vue-tsc + 三端构建 |
+| 质量门禁 | ESLint（`@antfu/eslint-config`）+ `review-lint` + `vue-tsc` + Vitest + 构建验证 |
 
-> 为什么选经典 uni-app 而不是 uni-app x、为什么选 wot-design-uni 而不是 TDesign/Sard，见 [AGENTS.md](AGENTS.md) 技术栈决策一节。
+> 架构选型、踩坑备忘与 ContiNew Admin 移动端 `sys_client` 初始化说明，见 [docs/architecture.md](docs/architecture.md) 与 [AGENTS.md](AGENTS.md)。
 
 ## 快速开始
 
@@ -46,11 +46,8 @@ ContiNew App 是 OpenContiNew 社区的多端工程脚手架，目标平台为 *
 # 安装依赖
 pnpm install
 
-# 启动演示应用（H5，默认端口 5173，/api 代理到 8080）
+# 启动演示应用（H5，默认端口 5173，/api 反代到 localhost:8000 对接 ContiNew Admin）
 pnpm dev:demo
-
-# 启动演示后端（默认端口 8080）
-pnpm dev:server
 
 # 微信小程序（编译后导入微信开发者工具）
 pnpm dev:mp-weixin
@@ -91,12 +88,13 @@ pnpm verify:quick
 ```
 continew-app/
 ├── apps/
-│   └── demo/                 # 演示应用（三端可跑）
+│   └── demo/                 # ContiNew Admin 移动端集成基座（.uvue）
 ├── packages/
-│   ├── core/                 # 核心运行时：请求层 / 会话管理 / 组合式函数
-│   ├── ui/                   # Cm* 薄壳组件（基于 wot-design-uni）
-│   ├── server/               # 独立演示后端（Hono + Zod）
+│   ├── core/                 # 协议无关通用运行时（请求/上传/会话/RSA/组合式函数）
+│   ├── admin-adapter/        # ContiNew Admin v4/v5 协议与 API 适配器
+│   ├── ui/                   # Cm* 薄壳组件（基于 @wot-ui/x）
 │   └── eslint-config/        # 统一 ESLint 配置（含红线规则）
+├── docs/                     # 架构决策与接入说明
 └── tools/                    # 工程化工具（review-lint 红线扫描器）
 ```
 

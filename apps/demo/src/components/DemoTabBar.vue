@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import type { TabbarChangePayload } from '@wot-ui/x/components/wd-tabbar/types'
 import { onMounted } from 'vue'
 
 defineOptions({ name: 'DemoTabBar' })
@@ -8,10 +9,8 @@ const props = withDefaults(defineProps<{
   current: string
 }>(), {})
 
-// tabBar.custom 仅微信小程序生效：H5 / App 端原生 tabbar 仍会渲染（白底、无图标、
-// 颜色取 pages.json 静态值），会压在 wd-tabbar 上——主动隐藏，让自定义栏接管。
 onMounted(() => {
-  // #ifdef H5 || APP-PLUS
+  // #ifdef WEB || H5 || APP || APP-PLUS
   uni.hideTabBar({ fail: () => {} })
   // #endif
 })
@@ -24,27 +23,30 @@ interface TabItem {
 }
 
 const tabs: TabItem[] = [
-  { key: 'home', text: '首页', icon: 'home', path: '/pages/home/index' },
-  { key: 'components', text: '组件', icon: 'apps', path: '/pages/components/index' },
+  { key: 'home', text: '工作台', icon: 'home', path: '/pages/home/index' },
+  { key: 'message', text: '消息', icon: 'message', path: '/pages/message/index' },
   { key: 'profile', text: '我的', icon: 'user', path: '/pages/profile/index' },
 ]
 
-function switchTab(item: TabItem) {
-  if (item.key === props.current)
+function onTabChange({ value }: TabbarChangePayload) {
+  if (value === props.current)
     return
-  uni.switchTab({ url: item.path })
+  const target = tabs.find(item => item.key === value)
+  if (target)
+    uni.switchTab({ url: target.path })
 }
 </script>
 
 <template>
-  <wd-tabbar fixed safe-area-inset-bottom placeholder :model-value="current">
-    <wd-tabbar-item
-      v-for="item in tabs"
-      :key="item.key"
-      :name="item.key"
-      :title="item.text"
-      :icon="item.icon"
-      @click="switchTab(item)"
-    />
-  </wd-tabbar>
+  <view class="cm-tabbar-wrap">
+    <wd-tabbar fixed safe-area-inset-bottom placeholder :model-value="current" @change="onTabChange">
+      <wd-tabbar-item
+        v-for="item in tabs"
+        :key="item.key"
+        :name="item.key"
+        :title="item.text"
+        :icon="item.icon"
+      />
+    </wd-tabbar>
+  </view>
 </template>

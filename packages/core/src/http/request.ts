@@ -1,14 +1,37 @@
-import type { CmApiErrorBody, RequestConfig, RequestOptions, Requestor } from './types'
+import type {
+  AppHttpMethod,
+  CmApiErrorBody,
+  RawHttpResponse,
+  RequestConfig,
+  RequestOptions,
+  Requestor,
+  RequestQuery,
+  ResponseAdapterContext,
+  UploadConfig,
+} from './types'
 import { ApiError } from '../errors/api-error'
 
-function buildUrl(baseUrl: string, path: string, query?: RequestConfig['query']): string {
-  const url = `${baseUrl.replace(/\/$/, '')}${path.startsWith('/') ? '' : '/'}${path}`
+function buildUrl(baseUrl: string, path: string, query?: RequestQuery): string {
+  const normalizedBase = baseUrl.replace(/\/$/, '')
+  const normalizedPath = path.startsWith('/') ? path : `/${path}`
+  const url = `${normalizedBase}${normalizedPath}`
   if (!query)
     return url
-  const params = Object.entries(query)
-    .filter(([, v]) => v !== undefined)
-    .map(([k, v]) => `${encodeURIComponent(k)}=${encodeURIComponent(String(v))}`)
-  return params.length > 0 ? `${url}?${params.join('&')}` : url
+
+  const pairs: string[] = []
+  for (const [key, value] of Object.entries(query)) {
+    if (value === undefined || value === null)
+      continue
+    if (Array.isArray(value)) {
+      for (const item of value) {
+        pairs.push(`${encodeURIComponent(key)}=${encodeURIComponent(String(item))}`)
+      }
+    }
+    else {
+      pairs.push(`${encodeURIComponent(key)}=${encodeURIComponent(String(value))}`)
+    }
+  }
+  return pairs.length > 0 ? `${url}?${pairs.join('&')}` : url
 }
 
 function isApiErrorBody(data: unknown): data is CmApiErrorBody {
@@ -17,16 +40,64 @@ function isApiErrorBody(data: unknown): data is CmApiErrorBody {
     && data !== null
     && 'error' in data
     && typeof (data as { error?: unknown }).error === 'object'
+    && (data as { error?: unknown }).error !== null
   )
 }
 
+function defaultResponseAdapter<T>(res: RawHttpResponse): T {
+  const { statusCode, data } = res
+  if (statusCode >= 200 && statusCode < 300) {
+    return data as T
+  }
+  if (isApiErrorBody(data)) {
+    throw ApiError.fromBody(data, statusCode)
+  }
+  throw new ApiError({
+    code: statusCode === 401 ? 'unauthorized' : 'http_error',
+    message: `请求失败（${statusCode}）`,
+    status: statusCode,
+  })
+}
+
+function parseUploadData(raw: unknown): unknown {
+  if (typeof raw !== 'string')
+    return raw
+  const trimmed = raw.trim()
+  if (!trimmed)
+    return raw
+  try {
+    return JSON.parse(trimmed)
+  }
+  catch {
+    return raw
+  }
+}
+
 /**
- * 创建统一请求器（三端通用，底层走 uni.request）。
+ * 创建统一请求器（三端通用，底层走 uni.request / uni.uploadFile）。
  *
- * 红线（AGENTS.md）：页面与 composable 一律通过它发请求，不裸调 uni.request。
+ * 红线（AGENTS.md）：页面与 composable 一律通过它发请求，不裸调 uni.request / uni.uploadFile。
  */
 export function createRequestor(options: RequestOptions): Requestor {
-  const { baseUrl, getToken, toastOnError = true, onErrorToast, onUnauthorized } = options
+  const {
+    baseUrl,
+    getToken,
+    tokenPrefix = 'Bearer ',
+    getHeaders,
+    getAuthGeneration,
+    responseAdapter = defaultResponseAdapter,
+    onBusinessError,
+    toastOnError = true,
+    patchFallbackToPost,
+    onErrorToast,
+    onUnauthorized,
+  } = options
+
+  let shouldFallbackPatch = false
+  // #ifdef MP-WEIXIN
+  shouldFallbackPatch = true
+  // #endif
+  const usePatchFallback = patchFallbackToPost ?? shouldFallbackPatch
 
   const showErrorToast = (message: string) => {
     if (onErrorToast) {
@@ -37,77 +108,198 @@ export function createRequestor(options: RequestOptions): Requestor {
     }
   }
 
-  async function rawRequest<T>(path: string, config: RequestConfig): Promise<T> {
-    const { method = 'GET', query, body, header = {}, silent = false } = config
-    const token = await getToken?.()
-    const finalHeader: Record<string, string> = {
-      'Content-Type': 'application/json',
-      ...header,
-    }
-    if (token) {
-      finalHeader.Authorization = `Bearer ${token}`
+  async function buildHeaders(
+    path: string,
+    method: AppHttpMethod | 'UPLOAD',
+    config: RequestConfig | UploadConfig,
+    includeJsonContentType: boolean,
+  ): Promise<Record<string, string>> {
+    const finalHeader: Record<string, string> = {}
+    if (includeJsonContentType) {
+      finalHeader['Content-Type'] = 'application/json'
     }
 
-    // 小程序平台 uni.request 不支持 PATCH：降级为 POST + X-HTTP-Method-Override（业界通行做法）
-    const isPatch = method === 'PATCH'
-    const finalMethod = isPatch ? 'POST' : method
-    if (isPatch) {
+    if (getHeaders) {
+      const dynamicHeaders = await getHeaders({
+        path,
+        method,
+        body: 'body' in config ? config.body : undefined,
+      })
+      for (const [k, v] of Object.entries(dynamicHeaders)) {
+        if (v !== undefined) {
+          finalHeader[k] = v
+        }
+      }
+    }
+
+    if (!config.skipAuth) {
+      const token = await getToken?.()
+      if (token) {
+        finalHeader.Authorization = `${tokenPrefix}${token}`
+      }
+    }
+
+    if (config.header) {
+      Object.assign(finalHeader, config.header)
+    }
+
+    return finalHeader
+  }
+
+  async function handleError(
+    err: ApiError,
+    ctx: ResponseAdapterContext,
+    canRecoverUnauthorized: boolean,
+  ): Promise<never> {
+    if (canRecoverUnauthorized && err.isUnauthorized()) {
+      throw err
+    }
+
+    const handled = await onBusinessError?.(err, ctx)
+    if (!handled && !ctx.config.silent && toastOnError && !err.isUnauthorized()) {
+      showErrorToast(err.toDisplayMessage())
+    }
+    throw err
+  }
+
+  async function executeRawRequest<T>(path: string, config: RequestConfig): Promise<T> {
+    const { method = 'GET', query, body } = config
+    const finalHeader = await buildHeaders(path, method, config, true)
+
+    // 仅在启用降级时将 PATCH 转为 POST + X-HTTP-Method-Override（微信小程序默认开启，H5/App 直发 PATCH）
+    const isPatchFallback = method === 'PATCH' && usePatchFallback
+    const finalMethod = (isPatchFallback ? 'POST' : method) as UniApp.RequestOptions['method']
+    if (isPatchFallback) {
       finalHeader['X-HTTP-Method-Override'] = 'PATCH'
     }
 
-    return new Promise<T>((resolve, reject) => {
+    const ctx: ResponseAdapterContext = { path, method, config }
+
+    const rawRes = await new Promise<RawHttpResponse>((resolve, reject) => {
       uni.request({
         url: buildUrl(baseUrl, path, query),
         method: finalMethod,
         data: body as Record<string, unknown> | undefined,
         header: finalHeader,
         success: (res) => {
-          const { statusCode, data } = res
-          if (statusCode >= 200 && statusCode < 300) {
-            resolve(data as T)
-            return
-          }
-          const apiError = isApiErrorBody(data)
-            ? ApiError.fromBody(data, statusCode)
-            : new ApiError({ code: 'http_error', message: `请求失败（${statusCode}）`, status: statusCode })
-          if (!silent && toastOnError && statusCode !== 401) {
-            showErrorToast(apiError.toDisplayMessage())
-          }
-          reject(apiError)
+          resolve({
+            statusCode: res.statusCode,
+            data: res.data,
+            header: res.header as Record<string, unknown> | undefined,
+          })
         },
         fail: (err) => {
-          const networkError = new ApiError({
+          reject(new ApiError({
             code: 'network_error',
             message: err.errMsg || '网络异常，请检查网络连接',
-          })
-          if (!silent && toastOnError) {
-            showErrorToast(networkError.toDisplayMessage())
-          }
-          reject(networkError)
+            isNetworkError: true,
+          }))
         },
       })
     })
+
+    return responseAdapter<T>(rawRes, ctx)
   }
 
-  async function request<T>(path: string, config: RequestConfig = {}): Promise<T> {
-    try {
-      return await rawRequest<T>(path, config)
-    }
-    catch (err) {
-      // 401 且有恢复钩子：尝试恢复（如单飞刷新令牌）并重试一次
-      if (err instanceof ApiError && err.status === 401 && onUnauthorized) {
-        const recovered = await onUnauthorized()
-        if (recovered) {
-          return rawRequest<T>(path, config)
+  async function executeRawUpload<T>(path: string, config: UploadConfig): Promise<T> {
+    const finalHeader = await buildHeaders(path, 'UPLOAD', config, false)
+    const formData: Record<string, string> = {}
+    if (config.formData) {
+      for (const [k, v] of Object.entries(config.formData)) {
+        if (v !== undefined) {
+          formData[k] = String(v)
         }
       }
-      throw err
     }
+
+    const ctx: ResponseAdapterContext = { path, method: 'UPLOAD', config }
+
+    const rawRes = await new Promise<RawHttpResponse>((resolve, reject) => {
+      const task = uni.uploadFile({
+        url: buildUrl(baseUrl, path, config.query),
+        filePath: config.filePath,
+        name: config.name ?? 'file',
+        formData,
+        header: finalHeader,
+        success: (res) => {
+          resolve({
+            statusCode: res.statusCode,
+            data: parseUploadData(res.data),
+          })
+        },
+        fail: (err) => {
+          reject(new ApiError({
+            code: 'network_error',
+            message: err.errMsg || '文件上传失败，请检查网络连接',
+            isNetworkError: true,
+          }))
+        },
+      })
+
+      if (config.onProgress && task && typeof task.onProgressUpdate === 'function') {
+        task.onProgressUpdate((progress) => {
+          config.onProgress?.({
+            progress: progress.progress,
+            totalBytesSent: progress.totalBytesSent,
+            totalBytesExpectedToSend: progress.totalBytesExpectedToSend,
+          })
+        })
+      }
+    })
+
+    return responseAdapter<T>(rawRes, ctx)
+  }
+
+  async function runWithUnauthorizedRetry<T>(
+    path: string,
+    method: AppHttpMethod | 'UPLOAD',
+    config: RequestConfig | UploadConfig,
+    runner: () => Promise<T>,
+  ): Promise<T> {
+    const authGeneration = getAuthGeneration?.() ?? 0
+    const ctx: ResponseAdapterContext = { path, method, config }
+    const canRecover = Boolean(onUnauthorized && !config.skipUnauthorizedHandler)
+
+    try {
+      return await runner()
+    }
+    catch (err) {
+      const apiError = err instanceof ApiError
+        ? err
+        : new ApiError({ code: 'unknown_error', message: err instanceof Error ? err.message : '请求失败' })
+
+      if (canRecover && apiError.isUnauthorized() && onUnauthorized) {
+        const recovered = await onUnauthorized({ error: apiError, path, authGeneration })
+        if (recovered) {
+          try {
+            return await runner()
+          }
+          catch (retryErr) {
+            const retryApiError = retryErr instanceof ApiError
+              ? retryErr
+              : new ApiError({ code: 'unknown_error', message: retryErr instanceof Error ? retryErr.message : '请求失败' })
+            return handleError(retryApiError, ctx, false)
+          }
+        }
+        throw apiError
+      }
+
+      return handleError(apiError, ctx, false)
+    }
+  }
+
+  function request<T>(path: string, config: RequestConfig = {}): Promise<T> {
+    const method = config.method ?? 'GET'
+    return runWithUnauthorizedRetry(path, method, config, () => executeRawRequest<T>(path, config))
+  }
+
+  function upload<T>(path: string, config: UploadConfig): Promise<T> {
+    return runWithUnauthorizedRetry(path, 'UPLOAD', config, () => executeRawUpload<T>(path, config))
   }
 
   return {
     request,
-    get: <T>(path: string, query?: RequestConfig['query'], config: Omit<RequestConfig, 'method' | 'query'> = {}) =>
+    get: <T>(path: string, query?: RequestQuery, config: Omit<RequestConfig, 'method' | 'query'> = {}) =>
       request<T>(path, { ...config, method: 'GET', query }),
     post: <T>(path: string, body?: unknown, config: Omit<RequestConfig, 'method' | 'body'> = {}) =>
       request<T>(path, { ...config, method: 'POST', body }),
@@ -117,5 +309,6 @@ export function createRequestor(options: RequestOptions): Requestor {
       request<T>(path, { ...config, method: 'PATCH', body }),
     del: <T>(path: string, config: Omit<RequestConfig, 'method'> = {}) =>
       request<T>(path, { ...config, method: 'DELETE' }),
+    upload,
   }
 }

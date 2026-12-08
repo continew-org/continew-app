@@ -2,74 +2,102 @@
   "easycom": {
     "autoscan": true,
     "custom": {
-      "^wd-(.*)": "@wot-ui/ui/components/wd-$1/wd-$1.vue"
+      "^wd-(.*)": "@wot-ui/x/components/wd-$1/wd-$1.vue"
     }
   },
   "pages": [
     {
       "path": "pages/home/index",
       "style": {
-        "navigationBarTitleText": "首页"
+        "navigationStyle": "custom",
+        "navigationBarTitleText": "工作台"
       }
     },
     {
-      "path": "pages/components/index",
+      "path": "pages/message/index",
       "style": {
-        "navigationBarTitleText": "组件"
+        "navigationStyle": "custom",
+        "navigationBarTitleText": "消息"
       }
     },
     {
       "path": "pages/profile/index",
       "style": {
+        "navigationStyle": "custom",
         "navigationBarTitleText": "我的"
-      }
-    },
-    {
-      "path": "pages/detail/index",
-      "style": {
-        "navigationBarTitleText": "详情"
       }
     },
     {
       "path": "pages/login/index",
       "style": {
+        "navigationStyle": "custom",
         "navigationBarTitleText": "登录"
       }
     },
     {
-      "path": "pages/form/index",
+      "path": "pages/pwd-expired/index",
       "style": {
-        "navigationBarTitleText": "表单"
+        "navigationBarTitleText": "账户安全"
+      }
+    },
+    {
+      "path": "pages/message-detail/index",
+      "style": {
+        "navigationBarTitleText": "内容详情"
+      }
+    },
+    {
+      "path": "pages/notice-manage/index",
+      "style": {
+        "navigationBarTitleText": "公告管理"
+      }
+    },
+    {
+      "path": "pages/notice-form/index",
+      "style": {
+        "navigationBarTitleText": "编辑公告"
+      }
+    },
+    {
+      "path": "pages/profile-edit/index",
+      "style": {
+        "navigationBarTitleText": "个人资料"
       }
     },
     {
       "path": "pages/settings/index",
       "style": {
-        "navigationBarTitleText": "设置"
+        "navigationBarTitleText": "系统设置"
+      }
+    },
+    {
+      "path": "pages/components/index",
+      "style": {
+        "navigationBarTitleText": "设计系统"
       }
     }
   ],
   "globalStyle": {
     "navigationBarTextStyle": "black",
-    "navigationBarTitleText": "ContiNew App",
+    "navigationBarTitleText": "ContiNew",
     "navigationBarBackgroundColor": "#ffffff",
-    "backgroundColor": "#f7f8fa",
+    "backgroundColor": "#f4f6fa",
     "darkmode": true
   },
   "tabBar": {
     "custom": true,
     "height": "0",
     "color": "#868a9c",
-    "selectedColor": "#165DFF",
+    "selectedColor": "#2563eb",
     "backgroundColor": "#ffffff",
     "list": [
       {
         "pagePath": "pages/home/index",
-        "text": "首页"
+        "text": "工作台"
       },
       {
-        "pagePath": "pages/components/index",
-        "text": "组件"
+        "pagePath": "pages/message/index",
+        "text": "消息"
       },
       {
         "pagePath": "pages/profile/index",

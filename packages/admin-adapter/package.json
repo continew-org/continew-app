@@ -1,0 +1,27 @@
+{
+  "name": "@continew-app/admin-adapter",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "ContiNew Admin v4/v5 后端协议适配器（响应解包 / BODY 刷新 / 多租户 / 标准 API 模块）",
+  "license": "Apache-2.0",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "files": [
+    "src"
+  ],
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@continew-app/core": "workspace:*"
+  },
+  "devDependencies": {
+    "@dcloudio/types": "catalog:",
+    "@types/node": "catalog:",
+    "typescript": "catalog:",
+    "vitest": "catalog:"
+  }
+}

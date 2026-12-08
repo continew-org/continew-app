@@ -1,0 +1,102 @@
+<script setup lang="ts">
+import { safeBack } from '@continew-app/core'
+import { onLoad } from '@dcloudio/uni-app'
+import { reactive, ref } from 'vue'
+import { admin } from '@/api/admin'
+import { feedback } from '@/api/feedback'
+import { useUserStore } from '@/stores/user'
+
+const userStore = useUserStore()
+const submitting = ref(false)
+
+const genderOptions: Array<{ label: string, value: 0 | 1 | 2 }> = [
+  { label: '保密', value: 0 },
+  { label: '男', value: 1 },
+  { label: '女', value: 2 },
+]
+
+const form = reactive<{ nickname: string, gender: 0 | 1 | 2 }>({
+  nickname: '',
+  gender: 0,
+})
+
+onLoad(() => {
+  const info = userStore.userInfo
+  if (info) {
+    form.nickname = info.nickname || ''
+    form.gender = info.gender ?? 0
+  }
+})
+
+async function onSave() {
+  if (submitting.value)
+    return
+  if (!form.nickname.trim()) {
+    feedback.error('昵称不能为空')
+    return
+  }
+
+  submitting.value = true
+  try {
+    await admin.userProfile.updateBasicInfo({
+      nickname: form.nickname.trim(),
+      gender: form.gender,
+    })
+    await userStore.fetchUserInfo()
+    feedback.success('资料已更新')
+    safeBack('/pages/profile/index')
+  }
+  catch {
+    // 错误提示由请求层统一处理
+  }
+  finally {
+    submitting.value = false
+  }
+}
+</script>
+
+<template>
+  <DemoTheme>
+    <view class="px-5 pb-10 pt-5">
+      <view class="cm-surface-panel p-5">
+        <text class="type-caption mb-2 block text-secondary">
+          用户昵称
+        </text>
+        <view class="cm-field">
+          <wd-icon name="user" size="18px" custom-class="mr-3 text-placeholder" />
+          <view class="flex-1">
+            <wd-input v-model="form.nickname" placeholder="请输入昵称" clearable no-border />
+          </view>
+        </view>
+
+        <text class="type-caption mb-2 mt-5 block text-secondary">
+          性别
+        </text>
+        <view class="cm-segment">
+          <view
+            v-for="item in genderOptions"
+            :key="item.value"
+            class="cm-segment-item"
+            :class="form.gender === item.value ? 'cm-segment-item-active' : ''"
+            @click="form.gender = item.value"
+          >
+            <text class="type-label" :class="form.gender === item.value ? 'text-main' : 'text-secondary'">
+              {{ item.label }}
+            </text>
+          </view>
+        </view>
+
+        <view class="mt-6">
+          <wd-button
+            block
+            :loading="submitting"
+            custom-style="height:48px;border-radius:12px;font-size:15px;font-weight:600;"
+            @click="onSave"
+          >
+            保存资料
+          </wd-button>
+        </view>
+      </view>
+    </view>
+  </DemoTheme>
+</template>

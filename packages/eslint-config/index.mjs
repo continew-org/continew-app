@@ -9,12 +9,25 @@ import antfu from '@antfu/eslint-config'
  * - 内置「代码红线」规则（no-restricted-*），把 AGENTS.md 中 ESLint 可覆盖的约束机器化
  */
 export function continew(options = {}, ...userConfigs) {
+  const { vue: vueOptions, ...restOptions } = options
   return antfu(
     {
-      vue: true,
+      componentExts: ['uvue'],
+      vue: {
+        files: ['**/*.vue', '**/*.uvue'],
+        ...(typeof vueOptions === 'object' ? vueOptions : {}),
+      },
       typescript: true,
       formatters: false,
-      ...options,
+      ...restOptions,
+    },
+    {
+      files: ['**/*.uvue'],
+      languageOptions: {
+        parserOptions: {
+          extraFileExtensions: ['.vue', '.uvue'],
+        },
+      },
     },
     {
       rules: {

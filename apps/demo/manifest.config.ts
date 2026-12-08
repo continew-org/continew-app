@@ -16,7 +16,7 @@ function getMode() {
   const args = process.argv.slice(2)
   const modeFlagIndex = args.indexOf('--mode')
   if (modeFlagIndex !== -1)
-    return args[modeFlagIndex + 1]
+    return args[modeFlagIndex + 1] ?? 'development'
   return args[0] === 'build' ? 'production' : 'development'
 }
 
@@ -30,6 +30,18 @@ export default defineManifestConfig({
   'versionName': '0.1.0',
   'versionCode': 100,
   'transformPx': false,
+  'uni-app-x': {
+    'vapor': true,
+    'styleIsolationVersion': '2',
+    'vapor-default-script-lang': 'ts',
+  },
+  'app': {
+    distribute: {
+      modules: {},
+      icons: {},
+      splashscreens: {},
+    },
+  },
   'app-plus': {
     usingComponents: true,
     nvueStyleCompiler: 'uni-app',
@@ -61,6 +73,14 @@ export default defineManifestConfig({
     appid: VITE_WX_APPID ?? '',
     darkmode: true,
     themeLocation: 'theme.json',
+  },
+  'web': {
+    darkmode: true,
+    themeLocation: 'theme.json',
+    title: 'ContiNew App',
+    router: {
+      mode: 'history',
+    },
   },
   'h5': {
     darkmode: true,
