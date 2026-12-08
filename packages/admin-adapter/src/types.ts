@@ -44,6 +44,18 @@ export interface EmailLoginReq extends BaseAuthReq {
   captcha: string
 }
 
+/** 第三方 / 小程序社交登录请求参数 */
+export interface SocialLoginReq extends BaseAuthReq {
+  source: string
+  code: string
+  state?: string
+}
+
+/** 第三方授权地址响应 */
+export interface SocialAuthAuthorizeResp {
+  authorizeUrl: string
+}
+
 /** 登录 / 刷新响应 */
 export interface LoginResp {
   accessToken: string
@@ -162,4 +174,23 @@ export interface NoticeResp {
 /** 公告详情 */
 export interface NoticeDetailResp extends NoticeResp {
   content: string
+  noticeScope?: 1 | 2
+  noticeUsers?: string[]
+  noticeMethods?: number[]
+  isTiming?: boolean
+  status?: 1 | 2 | 3
+}
+
+/** 公告新增 / 修改请求参数（对接 /system/notice） */
+export interface NoticeReq {
+  title: string
+  content: string
+  type: string
+  noticeScope: 1 | 2
+  noticeUsers?: string[]
+  noticeMethods?: number[]
+  isTiming: boolean
+  publishTime?: string
+  isTop?: boolean
+  status?: 1 | 2 | 3
 }

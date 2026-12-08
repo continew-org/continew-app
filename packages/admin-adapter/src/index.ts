@@ -2,6 +2,7 @@ import type { AdminHttpClient, AdminHttpOptions } from './client'
 import { createAuthApi } from './apis/auth'
 import { createCaptchaApi } from './apis/captcha'
 import { createCommonApi } from './apis/common'
+import { createSystemNoticeApi } from './apis/system-notice'
 import { createUserMessageApi } from './apis/user-message'
 import { createUserProfileApi } from './apis/user-profile'
 import { createAdminHttp } from './client'
@@ -11,6 +12,7 @@ export type { AuthApiOptions, LoginExtraOptions } from './apis/auth'
 export { createCaptchaApi } from './apis/captcha'
 export { createCommonApi } from './apis/common'
 export type { UploadFileOptions } from './apis/common'
+export { createSystemNoticeApi } from './apis/system-notice'
 export { createUserMessageApi } from './apis/user-message'
 export { createUserProfileApi } from './apis/user-profile'
 export type { UserProfileApiOptions } from './apis/user-profile'
@@ -45,8 +47,11 @@ export type {
   MessageUnreadResp,
   NoticeDetailResp,
   NoticePageQuery,
+  NoticeReq,
   NoticeResp,
   PhoneLoginReq,
+  SocialAuthAuthorizeResp,
+  SocialLoginReq,
   UserBasicInfoUpdateReq,
   UserPasswordUpdateReq,
 } from './types'
@@ -62,6 +67,7 @@ export interface AdminClient extends AdminHttpClient {
   auth: ReturnType<typeof createAuthApi>
   captcha: ReturnType<typeof createCaptchaApi>
   common: ReturnType<typeof createCommonApi>
+  notice: ReturnType<typeof createSystemNoticeApi>
   userProfile: ReturnType<typeof createUserProfileApi>
   userMessage: ReturnType<typeof createUserMessageApi>
 }
@@ -81,6 +87,7 @@ export function createAdminClient(options: AdminClientOptions): AdminClient {
     }),
     captcha: createCaptchaApi(client),
     common: createCommonApi(client),
+    notice: createSystemNoticeApi(client),
     userProfile: createUserProfileApi(client, {
       rsaPublicKey: options.rsaPublicKey,
     }),

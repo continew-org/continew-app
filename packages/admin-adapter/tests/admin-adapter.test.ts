@@ -264,4 +264,45 @@ describe('@continew-app/admin-adapter', () => {
     expect(isTerminalAdminRefreshError(new ApiError({ code: '401', message: 'invalid', status: 401 }))).toBe(true)
     expect(isTerminalAdminRefreshError(new ApiError({ code: '400', message: 'revoked', status: 200 }))).toBe(true)
   })
+
+  it('社交登录保留 X-Tenant-Id，公告 CRUD 对接 /system/notice', async () => {
+    setTokens({ token: 'tok-1', tenantId: '77' })
+    requestMock.mockImplementation((args) => {
+      args.success?.({
+        statusCode: 200,
+        data: { code: '0', success: true, msg: 'ok', timestamp: 1, data: { id: '101' } },
+      })
+    })
+
+    const admin = createAdminClient({
+      baseUrl: '/api',
+      clientId: 'client-mobile',
+      rsaPublicKey: DEV_PUBLIC_KEY,
+      getTenantEnabled: () => true,
+    })
+
+    await admin.auth.loginBySocial({ source: 'wechat_mini', code: 'wx-code' })
+    expect(requestMock.mock.calls[0]![0].header?.['X-Tenant-Id']).toBe('77')
+    expect(requestMock.mock.calls[0]![0].data).toEqual({
+      clientId: 'client-mobile',
+      authType: 'SOCIAL',
+      source: 'wechat_mini',
+      code: 'wx-code',
+    })
+
+    await admin.notice.createNotice({
+      title: '测试公告',
+      content: '正文',
+      type: '1',
+      noticeScope: 1,
+      isTiming: false,
+      status: 3,
+    })
+    expect(requestMock.mock.calls[1]![0].url).toBe('/api/system/notice')
+    expect(requestMock.mock.calls[1]![0].method).toBe('POST')
+
+    await admin.notice.deleteNotices(['101'])
+    expect(requestMock.mock.calls[2]![0].method).toBe('DELETE')
+    expect(requestMock.mock.calls[2]![0].data).toEqual({ ids: ['101'] })
+  })
 })

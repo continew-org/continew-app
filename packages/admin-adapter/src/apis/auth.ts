@@ -5,6 +5,8 @@ import type {
   EmailLoginReq,
   LoginResp,
   PhoneLoginReq,
+  SocialAuthAuthorizeResp,
+  SocialLoginReq,
 } from '../types'
 import { encryptByRsa, getRefreshToken } from '@continew-app/core'
 
@@ -86,6 +88,31 @@ export function createAuthApi(client: AdminHttpClient, options: AuthApiOptions) 
     })
   }
 
+  /** 第三方 / 小程序社交登录（保留当前选中的 X-Tenant-Id 上下文） */
+  function loginBySocial(
+    req: Omit<SocialLoginReq, 'authType' | 'clientId'> & { clientId?: string },
+    extra: Pick<LoginExtraOptions, 'silent'> = {},
+  ) {
+    const payload: SocialLoginReq = {
+      ...req,
+      clientId: req.clientId ?? clientId,
+      authType: 'SOCIAL',
+    }
+    return client.http.post<LoginResp>('/auth/login', payload, {
+      silent: extra.silent ?? true,
+      skipAuth: true,
+      skipUnauthorizedHandler: true,
+    })
+  }
+
+  /** 获取第三方登录授权地址 */
+  function getSocialAuthUrl(source: string) {
+    return client.plainHttp.get<SocialAuthAuthorizeResp>(`/auth/${encodeURIComponent(source)}`, undefined, {
+      skipAuth: true,
+      skipUnauthorizedHandler: true,
+    })
+  }
+
   /** BODY 模式刷新令牌 */
   function refresh(refreshToken?: string) {
     const token = refreshToken ?? readRefreshToken()
@@ -115,6 +142,8 @@ export function createAuthApi(client: AdminHttpClient, options: AuthApiOptions) 
     loginByAccount,
     loginByPhone,
     loginByEmail,
+    loginBySocial,
+    getSocialAuthUrl,
     refresh,
     logout,
     getUserInfo,
