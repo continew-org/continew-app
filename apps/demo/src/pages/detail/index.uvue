@@ -70,7 +70,7 @@ onLoad(() => {
               数据来源
             </text>
             <text class="type-caption text-secondary">
-              packages/server 演示接口
+              演示后端接口
             </text>
           </view>
         </view>

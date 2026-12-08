@@ -1,6 +1,6 @@
 import type { CmApiErrorBody } from '../http/types'
 
-/** 业务错误码约定：与 packages/server 的返回体对齐 */
+/** 业务错误码约定：服务端返回体 error.code 的已知值，服务端可扩展新码 */
 export const API_ERROR_CODES = [
   'invalid_input',
   'unauthorized',

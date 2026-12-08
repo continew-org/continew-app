@@ -1,7 +1,7 @@
 import type { SessionUser } from '@continew-app/core'
 import { plainHttp } from './http'
 
-/** 登录成功返回：令牌对 + 用户信息（与 packages/server 的 /auth 接口对齐） */
+/** 登录成功返回：令牌对 + 用户信息（服务端 /auth 接口契约） */
 export interface LoginResult {
   token: string
   refreshToken?: string

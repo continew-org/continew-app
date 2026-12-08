@@ -115,7 +115,7 @@ function onWechatLogin() {
 
       <view class="mt-10 text-center">
         <text class="type-caption text-placeholder">
-          演示账号 admin / 123456 · 接口见 packages/server
+          演示账号 admin / 123456
         </text>
       </view>
     </view>

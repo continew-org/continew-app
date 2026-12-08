@@ -51,5 +51,5 @@ jobs:
       - name: Test
         run: pnpm test
 
-      - name: Build（server + H5 + 微信小程序）
+      - name: Build（H5 + 微信小程序）
         run: pnpm build

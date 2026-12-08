@@ -46,11 +46,8 @@ ContiNew App 是 OpenContiNew 社区的多端工程脚手架，目标平台为 *
 # 安装依赖
 pnpm install
 
-# 启动演示应用（H5，默认端口 5173，/api 代理到 8080）
+# 启动演示应用（H5，默认端口 5173，/api 反代到 8080，供接入自有后端）
 pnpm dev:demo
-
-# 启动演示后端（默认端口 8080）
-pnpm dev:server
 
 # 微信小程序（编译后导入微信开发者工具）
 pnpm dev:mp-weixin
@@ -95,7 +92,6 @@ continew-app/
 ├── packages/
 │   ├── core/                 # 核心运行时：请求层 / 会话管理 / 组合式函数
 │   ├── ui/                   # Cm* 薄壳组件（基于 wot-design-uni）
-│   ├── server/               # 独立演示后端（Hono + Zod）
 │   └── eslint-config/        # 统一 ESLint 配置（含红线规则）
 └── tools/                    # 工程化工具（review-lint 红线扫描器）
 ```
