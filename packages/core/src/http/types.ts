@@ -1,4 +1,4 @@
-/** 服务端统一返回体形状（与 packages/server 对齐） */
+/** 服务端统一返回体形状：错误为 `{ error: { code, message, details? } }`，core 侧唯一契约定义 */
 export interface CmApiErrorBody {
   error: {
     code: string

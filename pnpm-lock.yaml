@@ -233,12 +233,6 @@ catalogs:
     '@dcloudio/vite-plugin-uni':
       specifier: 3.0.0-5020620260917001
       version: 3.0.0-5020620260917001
-    '@hono/node-server':
-      specifier: ^1.19.5
-      version: 1.19.17
-    '@hono/zod-validator':
-      specifier: ^0.7.4
-      version: 0.7.6
     '@types/node':
       specifier: ^22.18.0
       version: 22.20.4
@@ -281,9 +275,6 @@ catalogs:
     eslint:
       specifier: ^10.11.0
       version: 10.11.0
-    hono:
-      specifier: ^4.10.2
-      version: 4.13.9
     husky:
       specifier: ^9.1.7
       version: 9.1.7
@@ -299,9 +290,6 @@ catalogs:
     sass:
       specifier: ^1.93.3
       version: 1.104.1
-    tsx:
-      specifier: ^4.20.6
-      version: 4.23.15
     typescript:
       specifier: ~5.9.2
       version: 5.9.3
@@ -520,34 +508,6 @@ importers:
       eslint:
         specifier: 'catalog:'
         version: 10.11.0(jiti@2.7.0)(supports-color@8.1.1)
-
-  packages/server:
-    dependencies:
-      '@hono/node-server':
-        specifier: 'catalog:'
-        version: 1.19.17(hono@4.13.9)
-      '@hono/zod-validator':
-        specifier: 'catalog:'
-        version: 0.7.6(hono@4.13.9)(zod@3.25.76)
-      hono:
-        specifier: 'catalog:'
-        version: 4.13.9
-      zod:
-        specifier: 'catalog:'
-        version: 3.25.76
-    devDependencies:
-      '@types/node':
-        specifier: 'catalog:'
-        version: 22.20.4
-      tsx:
-        specifier: 'catalog:'
-        version: 4.23.15
-      typescript:
-        specifier: 'catalog:'
-        version: 5.9.3
-      vitest:
-        specifier: 'catalog:'
-        version: 3.2.7(@types/debug@4.1.13)(@types/node@22.20.4)(jiti@2.7.0)(jsdom@16.7.0(supports-color@8.1.1))(sass-embedded@1.104.1)(sass@1.104.1)(supports-color@8.1.1)(terser@5.51.2)(tsx@4.23.15)(yaml@2.9.1)
 
   packages/ui:
     dependencies:
@@ -1831,18 +1791,6 @@ packages:
   '@eslint/plugin-kit@0.7.3':
     resolution: {integrity: sha512-IkO+/KEUvwbVpiURZg+P7zF74z5Jxe0UgJxVni+RtoHQ6IZieXaO02kmadomap/q+l6bc/jdPGGqTjhuZnuz1Q==}
     engines: {node: ^20.19.0 || ^22.13.0 || >=24}
-
-  '@hono/node-server@1.19.17':
-    resolution: {integrity: sha512-dSneS5qhiauZWGDCeK4o695Xd9nUNjviSZCMQrj10eetr8Uln1ucn6bbphOM6UynAMMtNIzZNSpL9vnASJwrPQ==}
-    engines: {node: '>=18.14.1'}
-    peerDependencies:
-      hono: ^4
-
-  '@hono/zod-validator@0.7.6':
-    resolution: {integrity: sha512-Io1B6d011Gj1KknV4rXYz4le5+5EubcWEU/speUjuw9XMMIaP3n78yXLhjd2A3PXaXaUwEAluOiAyLqhBEJgsw==}
-    peerDependencies:
-      hono: '>=3.9.0'
-      zod: ^3.25.0 || ^4.0.0
 
   '@humanfs/core@0.19.2':
     resolution: {integrity: sha512-UhXNm+CFMWcbChXywFwkmhqjs3PRCmcSa/hfBgLIb7oQ5HNb1wS0icWsGtSAUNgefHeI+eBrA8I1fxmbHsGdvA==}
@@ -4499,10 +4447,6 @@ packages:
   he@1.2.0:
     resolution: {integrity: sha512-F/1DnUGPopORZi0ni+CvrCgHQ5FyEAHRLSApuYWMmrbSwoN2Mn/7k+Gl38gJnR7yyDZk6WLXwiGod1JOWNDKGw==}
     hasBin: true
-
-  hono@4.13.9:
-    resolution: {integrity: sha512-7dMkQmZoC4E6F7AtaQSPhlWAdnBti+j7rreMZl8QB4jFiEhP9TWbGWUMi8WYzBCgmgulxuvLQupKqo+Co6Omyg==}
-    engines: {node: '>=16.9.0'}
 
   hookable@5.5.3:
     resolution: {integrity: sha512-Yc+BQe8SvoXH1643Qez1zqLRmbA5rCL+sSmk6TVos0LWVfNIB7PGncdlId77WzLGSIB5KaWgTaNTs2lNVEI6VQ==}
@@ -8593,15 +8537,6 @@ snapshots:
       '@eslint/core': 1.2.1
       levn: 0.4.1
 
-  '@hono/node-server@1.19.17(hono@4.13.9)':
-    dependencies:
-      hono: 4.13.9
-
-  '@hono/zod-validator@0.7.6(hono@4.13.9)(zod@3.25.76)':
-    dependencies:
-      hono: 4.13.9
-      zod: 3.25.76
-
   '@humanfs/core@0.19.2':
     dependencies:
       '@humanfs/types': 0.15.0
@@ -11558,8 +11493,6 @@ snapshots:
 
   he@1.2.0: {}
 
-  hono@4.13.9: {}
-
   hookable@5.5.3: {}
 
   hookified@1.15.1: {}
@@ -13684,6 +13617,7 @@ snapshots:
       esbuild: 0.28.2
     optionalDependencies:
       fsevents: 2.3.3
+    optional: true
 
   type-check@0.4.0:
     dependencies:

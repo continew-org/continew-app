@@ -12,7 +12,7 @@ const formRef = ref<FormInstance>()
 const model = reactive({ title: '', summary: '' })
 
 /**
- * 与服务端 itemPayloadSchema 保持一致（packages/server/src/routes/demo.ts）。
+ * 表单校验规则，与服务端条目入参约定保持一致。
  * 用 zod/v4：wd-form 的 zodAdapter 按 v4 的 safeParse(model, { jitless }) 形状设计。
  */
 const schema = zodAdapter(z.object({
@@ -111,7 +111,7 @@ async function onSubmit() {
         </view>
         <view class="mt-3 text-center">
           <text class="type-caption text-placeholder">
-            校验规则与 packages/server 的 itemPayloadSchema 保持一致
+            校验规则与服务端条目入参约定保持一致
           </text>
         </view>
       </cm-page>
