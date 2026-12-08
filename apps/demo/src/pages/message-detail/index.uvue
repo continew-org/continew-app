@@ -8,6 +8,7 @@ const loading = ref(true)
 const error = ref<string | null>(null)
 const title = ref('')
 const subtitle = ref('')
+const author = ref('')
 const content = ref('')
 
 let kind: 'message' | 'notice' = 'message'
@@ -26,12 +27,14 @@ async function loadDetail() {
       const res = await admin.userMessage.getNoticeDetail(detailId)
       title.value = res.title
       subtitle.value = res.publishTime || res.createTime || ''
+      author.value = res.createUserString || '系统公告'
       content.value = res.content || '暂无正文内容'
     }
     else {
       const res = await admin.userMessage.getMessageDetail(detailId)
       title.value = res.title
       subtitle.value = res.createTime || ''
+      author.value = '站内消息'
       content.value = res.content || '暂无正文内容'
       if (!res.isRead) {
         void admin.userMessage.readMessages([res.id]).catch(() => {})
@@ -59,22 +62,34 @@ function onBack() {
 
 <template>
   <DemoTheme>
-    <view class="px-4 pb-8 pt-4">
+    <view class="px-5 pb-10 pt-5">
       <cm-page :loading="loading" :error="error" :empty="!loading && !title" @retry="loadDetail">
-        <view class="rounded-card bg-card p-5 shadow-card">
+        <view class="cm-surface-panel p-5">
+          <view class="mb-3 self-start rounded-pill bg-brand-soft px-3 py-1">
+            <text class="type-caption text-brand">
+              {{ author }}
+            </text>
+          </view>
           <text class="type-page-title block text-main">
             {{ title }}
           </text>
           <text v-if="subtitle" class="type-caption mt-2 block text-placeholder">
             {{ subtitle }}
           </text>
-          <view class="my-4 h-px bg-divider" />
-          <rich-text :nodes="content" />
+          <view class="my-5 h-px bg-divider" />
+          <view class="type-body text-main">
+            <rich-text :nodes="content" />
+          </view>
         </view>
 
         <view class="mt-6">
-          <wd-button block variant="plain" @click="onBack">
-            返回消息中心
+          <wd-button
+            block
+            variant="plain"
+            custom-style="height:46px;border-radius:12px;"
+            @click="onBack"
+          >
+            返回列表
           </wd-button>
         </view>
       </cm-page>

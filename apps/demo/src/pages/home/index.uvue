@@ -2,7 +2,7 @@
 import { onShow } from '@dcloudio/uni-app'
 import { computed, ref } from 'vue'
 import { admin } from '@/api/admin'
-import { feedback } from '@/api/feedback'
+import { useTheme } from '@/composables/use-theme'
 import { useAppStore } from '@/stores/app'
 import { useTenantStore } from '@/stores/tenant'
 import { useUserStore } from '@/stores/user'
@@ -11,16 +11,33 @@ import { routeGuard } from '@/utils/auth'
 const appStore = useAppStore()
 const tenantStore = useTenantStore()
 const userStore = useUserStore()
+const { isDark, toggleTheme } = useTheme()
 
 const unreadMessageTotal = ref(0)
 const unreadNoticeTotal = ref(0)
 
-const greetingName = computed(() => userStore.userInfo?.nickname || userStore.userInfo?.username || '访客')
-const roleSummary = computed(() => {
-  const names = userStore.userInfo?.roleNames
-  if (names && names.length > 0)
-    return names.join(' · ')
-  return userStore.roles.length > 0 ? userStore.roles.join(' · ') : '未登录'
+const timeGreeting = computed(() => {
+  const hour = new Date().getHours()
+  if (hour < 12)
+    return '上午好'
+  if (hour < 18)
+    return '下午好'
+  return '晚上好'
+})
+
+const displayName = computed(() => userStore.userInfo?.nickname || userStore.userInfo?.username || appStore.siteTitle)
+const avatarLetter = computed(() => displayName.value.slice(0, 1).toUpperCase())
+
+const subGreeting = computed(() => {
+  const info = userStore.userInfo
+  if (!info)
+    return '工作台'
+  const role = info.roleNames?.[0] || userStore.roles[0]
+  if (role && role !== displayName.value)
+    return `${timeGreeting.value} · ${role}`
+  if (info.deptName)
+    return `${timeGreeting.value} · ${info.deptName}`
+  return timeGreeting.value
 })
 
 async function loadSummary() {
@@ -38,7 +55,8 @@ async function loadSummary() {
     unreadMessageTotal.value = Number(msgRes.value?.total ?? 0)
   }
   if (noticeRes.status === 'fulfilled') {
-    unreadNoticeTotal.value = Number(noticeRes.value ?? 0)
+    const val = noticeRes.value as { total?: number } | number | undefined
+    unreadNoticeTotal.value = typeof val === 'number' ? val : Number(val?.total ?? 0)
   }
 }
 
@@ -52,6 +70,10 @@ onShow(() => {
 
 function goMessages() {
   uni.switchTab({ url: '/pages/message/index' })
+}
+
+function goProfile() {
+  uni.switchTab({ url: '/pages/profile/index' })
 }
 
 function goNoticeManage() {
@@ -77,102 +99,231 @@ function goComponents() {
 function goLogin() {
   uni.navigateTo({ url: '/pages/login/index' })
 }
-
-function onPermShortcut(label: string) {
-  feedback.show(`已通过权限校验：${label}`)
-}
 </script>
 
 <template>
   <DemoTheme>
-    <view class="px-4 pb-8 pt-4">
-      <view class="relative overflow-hidden rounded-card bg-brand p-6 shadow-brand">
-        <view class="absolute -right-8 -top-10 h-28 w-28 rounded-full bg-on-brand opacity-10" />
-        <view class="absolute -bottom-12 right-10 h-24 w-24 rounded-full bg-on-brand opacity-10" />
+    <view class="cm-aura-bg cm-safe-top min-h-screen px-5 pb-24">
+      <!-- 顶部栏 -->
+      <view class="flex flex-row items-center justify-between pt-2">
+        <view class="flex flex-row items-center">
+          <view
+            class="cm-brand-gradient h-11 w-11 flex flex-row shrink-0 items-center justify-center overflow-hidden rounded-full shadow-brand"
+            @click="goProfile"
+          >
+            <image
+              v-if="userStore.userInfo?.avatar"
+              :src="userStore.userInfo.avatar"
+              mode="aspectFill"
+              class="h-full w-full"
+            />
+            <text v-else class="type-title text-on-brand">
+              {{ avatarLetter }}
+            </text>
+          </view>
+          <view class="ml-3">
+            <text class="type-caption block text-secondary">
+              {{ subGreeting }}
+            </text>
+            <text class="type-title block text-main">
+              {{ displayName }}
+            </text>
+          </view>
+        </view>
+        <view
+          class="h-10 w-10 flex flex-row items-center justify-center rounded-full border border-line border-solid bg-card"
+          @click="toggleTheme"
+        >
+          <wd-icon :name="isDark ? 'sun' : 'moon'" size="18px" />
+        </view>
+      </view>
+
+      <!-- 未登录引导 Hero -->
+      <view v-if="!userStore.isLoggedIn" class="cm-brand-gradient relative mt-6 overflow-hidden rounded-2xl p-6 shadow-brand">
+        <view class="absolute -right-8 -top-8 h-32 w-32 rounded-full bg-on-brand opacity-10" />
         <view class="relative">
+          <view class="mb-3 self-start rounded-pill bg-on-brand px-3 py-1 opacity-90">
+            <text class="type-caption text-brand">
+              ContiNew Admin
+            </text>
+          </view>
           <text class="type-page-title block text-on-brand">
-            {{ appStore.siteTitle }}
+            连接你的企业后台
           </text>
           <text class="type-body mt-2 block text-on-brand opacity-85">
-            {{ userStore.isLoggedIn ? `欢迎回来，${greetingName}（${roleSummary}）` : appStore.siteDescription }}
+            登录后同步站内消息、公告管理、角色权限与个人配置。
           </text>
-          <view class="mt-4 flex flex-row flex-wrap items-center">
-            <view class="rounded-pill border border-on-brand border-solid px-3 py-0.5">
-              <text class="type-caption text-on-brand opacity-90">
-                uni-app x
-              </text>
-            </view>
-            <view class="ml-2 rounded-pill border border-on-brand border-solid px-3 py-0.5">
-              <text class="type-caption text-on-brand opacity-90">
-                ContiNew Admin
-              </text>
-            </view>
-            <view v-if="tenantStore.tenantEnabled" class="ml-2 rounded-pill border border-on-brand border-solid px-3 py-0.5">
-              <text class="type-caption text-on-brand opacity-90">
-                租户 {{ tenantStore.tenantId ?? '默认' }}
+          <view class="mt-5">
+            <view
+              class="h-11 flex flex-row items-center justify-center rounded-xl bg-on-brand"
+              @click="goLogin"
+            >
+              <text class="type-label text-brand">
+                立即登录
               </text>
             </view>
           </view>
         </view>
       </view>
 
-      <view v-if="!userStore.isLoggedIn" class="mt-4 rounded-card bg-card p-5 shadow-card">
-        <text class="type-title block text-main">
-          尚未登录 ContiNew Admin
-        </text>
-        <text class="type-body mt-1 block text-secondary">
-          登录后可体验真实权限控制、数据字典、站内消息、资料修改与令牌静默刷新。
-        </text>
-        <view class="mt-4">
-          <wd-button block @click="goLogin">
-            立即登录
-          </wd-button>
-        </view>
-      </view>
-
-      <view v-else class="mt-4 flex flex-row">
-        <view class="mr-2 flex-1 rounded-card bg-card p-4 shadow-card" @click="goMessages">
-          <text class="type-caption block text-secondary">
-            未读消息
-          </text>
-          <text class="type-display mt-1 block text-brand">
+      <!-- 已登录 Bento 数据概览 -->
+      <view v-else class="mt-6 flex flex-row">
+        <view class="cm-surface-card mr-2 flex-1 p-4" @click="goMessages">
+          <view class="flex flex-row items-center justify-between">
+            <view class="cm-icon-brand h-9 w-9 flex flex-row items-center justify-center rounded-xl bg-brand-soft">
+              <wd-icon name="message" size="18px" />
+            </view>
+            <view class="cm-icon-muted">
+              <wd-icon name="arrow-right" size="14px" />
+            </view>
+          </view>
+          <text class="type-display mt-3 block text-main">
             {{ unreadMessageTotal }}
           </text>
-        </view>
-        <view class="ml-2 flex-1 rounded-card bg-card p-4 shadow-card" @click="goMessages">
-          <text class="type-caption block text-secondary">
-            未读公告
+          <text class="type-caption mt-0.5 block text-secondary">
+            未读消息
           </text>
-          <text class="type-display mt-1 block text-main">
+        </view>
+
+        <view class="cm-surface-card ml-2 flex-1 p-4" @click="goMessages">
+          <view class="flex flex-row items-center justify-between">
+            <view class="cm-icon-warning h-9 w-9 flex flex-row items-center justify-center rounded-xl bg-warning-soft">
+              <wd-icon name="notification" size="18px" />
+            </view>
+            <view class="cm-icon-muted">
+              <wd-icon name="arrow-right" size="14px" />
+            </view>
+          </view>
+          <text class="type-display mt-3 block text-main">
             {{ unreadNoticeTotal }}
           </text>
+          <text class="type-caption mt-0.5 block text-secondary">
+            未读公告
+          </text>
         </view>
       </view>
 
-      <text class="type-title mb-3 mt-5 block text-main">
-        快捷入口（权限控制示范）
-      </text>
-      <view class="overflow-hidden rounded-card bg-card shadow-card">
-        <wd-cell-group border>
-          <cm-auth :permissions="userStore.permissions" required="system:user:list">
-            <wd-cell title="用户管理权限入口" label="需要 system:user:list 权限可见" prefix-icon="user" is-link @click="onPermShortcut('用户管理')" />
-          </cm-auth>
-          <cm-auth :permissions="userStore.permissions" required="system:notice:list">
-            <wd-cell title="公告管理（CRUD 样板）" label="搜索筛选 · 字典标签 · 新增编辑删除闭环" prefix-icon="notification" is-link @click="goNoticeManage" />
-          </cm-auth>
-          <wd-cell title="编辑个人资料" label="对接 PATCH /user/profile/basic/info" prefix-icon="edit" is-link @click="goProfileEdit" />
-          <wd-cell title="修改登录密码" label="自动 RSA 加密 + 428 过期拦截" prefix-icon="lock" is-link @click="goChangePassword" />
-        </wd-cell-group>
+      <!-- 常用功能 2×2 Bento 宫格 -->
+      <view class="mb-3 mt-7 flex flex-row items-center justify-between">
+        <text class="type-title text-main">
+          快捷功能
+        </text>
+        <text v-if="tenantStore.tenantEnabled" class="type-caption text-placeholder">
+          租户 {{ tenantStore.tenantId ?? '默认' }}
+        </text>
       </view>
 
-      <text class="type-title mb-3 mt-5 block text-main">
-        工程与组件基线
+      <view class="flex flex-row">
+        <cm-auth :permissions="userStore.permissions" required="system:notice:list">
+          <view class="cm-surface-card mr-2 flex-1 p-4" @click="goNoticeManage">
+            <view class="cm-icon-brand h-10 w-10 flex flex-row items-center justify-center rounded-xl bg-brand-soft">
+              <wd-icon name="notification" size="20px" />
+            </view>
+            <text class="type-label mt-3 block text-main">
+              公告管理
+            </text>
+            <text class="type-caption mt-0.5 block text-secondary">
+              发布、筛选与编辑
+            </text>
+          </view>
+          <template #fallback>
+            <view class="cm-surface-card mr-2 flex-1 p-4" @click="goMessages">
+              <view class="cm-icon-brand h-10 w-10 flex flex-row items-center justify-center rounded-xl bg-brand-soft">
+                <wd-icon name="message" size="20px" />
+              </view>
+              <text class="type-label mt-3 block text-main">
+                消息公告
+              </text>
+              <text class="type-caption mt-0.5 block text-secondary">
+                查看最新动态
+              </text>
+            </view>
+          </template>
+        </cm-auth>
+
+        <view class="cm-surface-card ml-2 flex-1 p-4" @click="goMessages">
+          <view class="cm-icon-success h-10 w-10 flex flex-row items-center justify-center rounded-xl bg-success-soft">
+            <wd-icon name="message" size="20px" />
+          </view>
+          <text class="type-label mt-3 block text-main">
+            消息中心
+          </text>
+          <text class="type-caption mt-0.5 block text-secondary">
+            站内通知与回执
+          </text>
+        </view>
+      </view>
+
+      <view class="mt-3 flex flex-row">
+        <view class="cm-surface-card mr-2 flex-1 p-4" @click="goProfileEdit">
+          <view class="cm-icon-purple h-10 w-10 flex flex-row items-center justify-center rounded-xl bg-purple-soft">
+            <wd-icon name="edit" size="20px" />
+          </view>
+          <text class="type-label mt-3 block text-main">
+            个人资料
+          </text>
+          <text class="type-caption mt-0.5 block text-secondary">
+            昵称与基本信息
+          </text>
+        </view>
+
+        <view class="cm-surface-card ml-2 flex-1 p-4" @click="goChangePassword">
+          <view class="cm-icon-warning h-10 w-10 flex flex-row items-center justify-center rounded-xl bg-warning-soft">
+            <wd-icon name="safe" size="20px" />
+          </view>
+          <text class="type-label mt-3 block text-main">
+            账户安全
+          </text>
+          <text class="type-caption mt-0.5 block text-secondary">
+            定期更新密码
+          </text>
+        </view>
+      </view>
+
+      <!-- 更多设置列表 -->
+      <text class="type-title mb-3 mt-7 block text-main">
+        更多
       </text>
-      <view class="overflow-hidden rounded-card bg-card shadow-card">
-        <wd-cell-group border>
-          <wd-cell title="组件与双主题自检" label="CmAuth / CmDictTag / CmUpload / 暗色模式" prefix-icon="apps" is-link @click="goComponents" />
-          <wd-cell title="系统设置" label="亮暗主题切换与会话管理" prefix-icon="settings" is-link @click="goSettings" />
-        </wd-cell-group>
+      <view class="cm-surface-card overflow-hidden">
+        <view class="flex flex-row items-center justify-between px-4 py-3.5" @click="goComponents">
+          <view class="flex flex-row items-center">
+            <view class="cm-icon-brand h-9 w-9 flex flex-row items-center justify-center rounded-xl bg-brand-soft">
+              <wd-icon name="apps" size="18px" />
+            </view>
+            <view class="ml-3">
+              <text class="type-label block text-main">
+                设计系统与组件
+              </text>
+              <text class="type-caption block text-secondary">
+                双主题令牌与薄壳组件预览
+              </text>
+            </view>
+          </view>
+          <view class="cm-icon-muted">
+            <wd-icon name="arrow-right" size="16px" />
+          </view>
+        </view>
+
+        <view class="mx-4 h-px bg-divider" />
+
+        <view class="flex flex-row items-center justify-between px-4 py-3.5" @click="goSettings">
+          <view class="flex flex-row items-center">
+            <view class="cm-icon-muted h-9 w-9 flex flex-row items-center justify-center rounded-xl bg-sunken">
+              <wd-icon name="settings" size="18px" />
+            </view>
+            <view class="ml-3">
+              <text class="type-label block text-main">
+                系统设置
+              </text>
+              <text class="type-caption block text-secondary">
+                外观主题与会话管理
+              </text>
+            </view>
+          </view>
+          <view class="cm-icon-muted">
+            <wd-icon name="arrow-right" size="16px" />
+          </view>
+        </view>
       </view>
 
       <DemoTabBar current="home" />

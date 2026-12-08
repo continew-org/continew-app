@@ -10,7 +10,7 @@ const userStore = useUserStore()
 const submitting = ref(false)
 
 const genderOptions: Array<{ label: string, value: 0 | 1 | 2 }> = [
-  { label: '未知', value: 0 },
+  { label: '保密', value: 0 },
   { label: '男', value: 1 },
   { label: '女', value: 2 },
 ]
@@ -57,32 +57,42 @@ async function onSave() {
 
 <template>
   <DemoTheme>
-    <view class="px-4 pb-8 pt-4">
-      <view class="rounded-card bg-card p-5 shadow-card">
-        <text class="type-label mb-2 block text-secondary">
-          昵称
+    <view class="px-5 pb-10 pt-5">
+      <view class="cm-surface-panel p-5">
+        <text class="type-caption mb-2 block text-secondary">
+          用户昵称
         </text>
-        <wd-input v-model="form.nickname" placeholder="请输入昵称" clearable />
+        <view class="cm-field">
+          <wd-icon name="user" size="18px" custom-class="mr-3 text-placeholder" />
+          <view class="flex-1">
+            <wd-input v-model="form.nickname" placeholder="请输入昵称" clearable no-border />
+          </view>
+        </view>
 
-        <text class="type-label mb-2 mt-4 block text-secondary">
+        <text class="type-caption mb-2 mt-5 block text-secondary">
           性别
         </text>
-        <view class="flex flex-row">
+        <view class="cm-segment">
           <view
             v-for="item in genderOptions"
             :key="item.value"
-            class="mr-2 rounded-pill border border-solid px-4 py-1.5"
-            :class="form.gender === item.value ? 'border-cm-primary bg-brand-soft' : 'border-line bg-sunken'"
+            class="cm-segment-item"
+            :class="form.gender === item.value ? 'cm-segment-item-active' : ''"
             @click="form.gender = item.value"
           >
-            <text class="type-caption" :class="form.gender === item.value ? 'text-brand' : 'text-secondary'">
+            <text class="type-label" :class="form.gender === item.value ? 'text-main' : 'text-secondary'">
               {{ item.label }}
             </text>
           </view>
         </view>
 
         <view class="mt-6">
-          <wd-button block :loading="submitting" @click="onSave">
+          <wd-button
+            block
+            :loading="submitting"
+            custom-style="height:48px;border-radius:12px;font-size:15px;font-weight:600;"
+            @click="onSave"
+          >
             保存资料
           </wd-button>
         </view>

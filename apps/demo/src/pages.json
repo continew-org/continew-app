@@ -9,37 +9,41 @@
     {
       "path": "pages/home/index",
       "style": {
+        "navigationStyle": "custom",
         "navigationBarTitleText": "工作台"
       }
     },
     {
       "path": "pages/message/index",
       "style": {
-        "navigationBarTitleText": "消息中心"
+        "navigationStyle": "custom",
+        "navigationBarTitleText": "消息"
       }
     },
     {
       "path": "pages/profile/index",
       "style": {
+        "navigationStyle": "custom",
         "navigationBarTitleText": "我的"
       }
     },
     {
       "path": "pages/login/index",
       "style": {
+        "navigationStyle": "custom",
         "navigationBarTitleText": "登录"
       }
     },
     {
       "path": "pages/pwd-expired/index",
       "style": {
-        "navigationBarTitleText": "修改密码"
+        "navigationBarTitleText": "账户安全"
       }
     },
     {
       "path": "pages/message-detail/index",
       "style": {
-        "navigationBarTitleText": "详情"
+        "navigationBarTitleText": "内容详情"
       }
     },
     {
@@ -51,13 +55,13 @@
     {
       "path": "pages/notice-form/index",
       "style": {
-        "navigationBarTitleText": "公告编辑"
+        "navigationBarTitleText": "编辑公告"
       }
     },
     {
       "path": "pages/profile-edit/index",
       "style": {
-        "navigationBarTitleText": "编辑资料"
+        "navigationBarTitleText": "个人资料"
       }
     },
     {
@@ -69,22 +73,22 @@
     {
       "path": "pages/components/index",
       "style": {
-        "navigationBarTitleText": "组件与主题"
+        "navigationBarTitleText": "设计系统"
       }
     }
   ],
   "globalStyle": {
     "navigationBarTextStyle": "black",
-    "navigationBarTitleText": "ContiNew App",
+    "navigationBarTitleText": "ContiNew",
     "navigationBarBackgroundColor": "#ffffff",
-    "backgroundColor": "#f7f8fa",
+    "backgroundColor": "#f4f6fa",
     "darkmode": true
   },
   "tabBar": {
     "custom": true,
     "height": "0",
     "color": "#868a9c",
-    "selectedColor": "#165DFF",
+    "selectedColor": "#2563eb",
     "backgroundColor": "#ffffff",
     "list": [
       {

@@ -93,45 +93,62 @@ function goLogin() {
 
 <template>
   <DemoTheme>
-    <view class="px-4 pb-8 pt-4">
-      <view v-if="!userStore.isLoggedIn" class="rounded-card bg-card p-6 text-center shadow-card">
-        <cm-empty text="登录后查看站内消息与系统公告" />
+    <view class="cm-safe-top min-h-screen px-5 pb-24">
+      <!-- 顶部栏 -->
+      <view class="flex flex-row items-center justify-between pt-2">
+        <text class="type-page-title text-main">
+          消息
+        </text>
+        <view
+          v-if="userStore.isLoggedIn && activeTab === 'message'"
+          class="cm-icon-brand flex flex-row items-center rounded-pill border border-line border-solid bg-card px-3 py-1.5"
+          @click="onReadAll"
+        >
+          <wd-icon name="doublecheck" size="14px" custom-class="mr-1" />
+          <text class="type-caption text-main">
+            全部已读
+          </text>
+        </view>
+      </view>
+
+      <!-- 未登录态 -->
+      <view v-if="!userStore.isLoggedIn" class="cm-surface-panel mt-6 p-6">
+        <cm-empty text="登录后同步站内消息与系统公告" />
         <view class="mt-4">
-          <wd-button block @click="goLogin">
-            去登录
+          <wd-button
+            block
+            custom-style="height:46px;border-radius:12px;font-weight:600;"
+            @click="goLogin"
+          >
+            前往登录
           </wd-button>
         </view>
       </view>
 
       <template v-else>
-        <view class="mb-4 flex flex-row items-center">
-          <view class="flex flex-1 flex-row rounded-pill bg-card p-1 shadow-card">
-            <view
-              class="flex-1 rounded-pill py-2 text-center"
-              :class="activeTab === 'message' ? 'bg-brand' : ''"
-              @click="switchTab('message')"
-            >
-              <text class="type-label" :class="activeTab === 'message' ? 'text-on-brand' : 'text-secondary'">
-                站内消息
-              </text>
-            </view>
-            <view
-              class="flex-1 rounded-pill py-2 text-center"
-              :class="activeTab === 'notice' ? 'bg-brand' : ''"
-              @click="switchTab('notice')"
-            >
-              <text class="type-label" :class="activeTab === 'notice' ? 'text-on-brand' : 'text-secondary'">
-                系统公告
-              </text>
-            </view>
+        <!-- 分段切换 -->
+        <view class="cm-segment mb-5 mt-5">
+          <view
+            class="cm-segment-item"
+            :class="activeTab === 'message' ? 'cm-segment-item-active' : ''"
+            @click="switchTab('message')"
+          >
+            <text class="type-label" :class="activeTab === 'message' ? 'text-main' : 'text-secondary'">
+              站内消息
+            </text>
           </view>
-          <view v-if="activeTab === 'message'" class="ml-3">
-            <wd-button size="small" variant="plain" @click="onReadAll">
-              全部已读
-            </wd-button>
+          <view
+            class="cm-segment-item"
+            :class="activeTab === 'notice' ? 'cm-segment-item-active' : ''"
+            @click="switchTab('notice')"
+          >
+            <text class="type-label" :class="activeTab === 'notice' ? 'text-main' : 'text-secondary'">
+              系统公告
+            </text>
           </view>
         </view>
 
+        <!-- 站内消息列表 -->
         <cm-page
           v-if="activeTab === 'message'"
           :loading="messageState.loading.value && messageState.list.value.length === 0"
@@ -147,23 +164,33 @@ function goLogin() {
           <wd-swipe-action
             v-for="item in messageState.list.value"
             :key="item.id"
-            custom-class="mb-3 overflow-hidden rounded-card bg-card shadow-card"
+            custom-class="cm-surface-card mb-3 overflow-hidden"
           >
-            <wd-cell
-              :title="item.title"
-              :label="item.createTime"
-              is-link
-              @click="goDetail('message', item.id)"
-            >
-              <template #default>
-                <wd-tag :type="item.isRead ? 'default' : 'primary'" size="small" variant="light">
-                  {{ item.isRead ? '已读' : '未读' }}
-                </wd-tag>
-              </template>
-            </wd-cell>
+            <view class="flex flex-row items-start p-4" @click="goDetail('message', item.id)">
+              <view
+                class="mt-1.5 h-2 w-2 shrink-0 rounded-full"
+                :class="item.isRead ? 'bg-divider' : 'bg-brand'"
+              />
+              <view class="ml-3 flex-1">
+                <view class="flex flex-row items-center justify-between">
+                  <text class="type-label flex-1 text-main">
+                    {{ item.title }}
+                  </text>
+                  <wd-icon name="arrow-right" size="14px" custom-class="ml-2 text-placeholder" />
+                </view>
+                <view class="mt-2 flex flex-row items-center justify-between">
+                  <text class="type-caption text-placeholder">
+                    {{ item.createTime }}
+                  </text>
+                  <text class="type-caption" :class="item.isRead ? 'text-placeholder' : 'text-brand'">
+                    {{ item.isRead ? '已读' : '未读' }}
+                  </text>
+                </view>
+              </view>
+            </view>
             <template #right>
               <view class="h-full flex flex-row items-stretch">
-                <wd-button custom-style="height:100%;width:80px;border-radius:0;" type="danger" @click="onDeleteMessage(item)">
+                <wd-button custom-style="height:100%;width:76px;border-radius:0;" type="danger" @click="onDeleteMessage(item)">
                   删除
                 </wd-button>
               </view>
@@ -171,6 +198,7 @@ function goLogin() {
           </wd-swipe-action>
         </cm-page>
 
+        <!-- 系统公告列表 -->
         <cm-page
           v-else
           :loading="noticeState.loading.value && noticeState.list.value.length === 0"
@@ -186,18 +214,26 @@ function goLogin() {
           <view
             v-for="item in noticeState.list.value"
             :key="item.id"
-            class="mb-3 overflow-hidden rounded-card bg-card shadow-card"
+            class="cm-surface-card mb-3 p-4"
+            @click="goDetail('notice', item.id)"
           >
-            <wd-cell
-              :title="item.title"
-              :label="item.publishTime || item.createTime"
-              is-link
-              @click="goDetail('notice', item.id)"
-            >
-              <template #default>
+            <view class="flex flex-row items-center justify-between">
+              <view class="flex flex-row items-center">
                 <cm-dict-tag :options="dicts.notice_type.value" :value="item.type" />
-              </template>
-            </wd-cell>
+                <view v-if="item.isTop" class="ml-2 rounded-pill bg-warning-soft px-2 py-0.5">
+                  <text class="type-caption text-warning">
+                    置顶
+                  </text>
+                </view>
+              </view>
+              <wd-icon name="arrow-right" size="14px" custom-class="text-placeholder" />
+            </view>
+            <text class="type-title mt-2.5 block text-main">
+              {{ item.title }}
+            </text>
+            <text class="type-caption mt-2 block text-placeholder">
+              {{ item.publishTime || item.createTime }}
+            </text>
           </view>
         </cm-page>
       </template>

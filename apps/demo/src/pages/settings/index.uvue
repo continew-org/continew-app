@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import type { ThemeMode } from '@/composables/use-theme'
 import { toLoginPage } from '@continew-app/core'
-import { computed, ref } from 'vue'
+import { ref } from 'vue'
 import { feedback } from '@/api/feedback'
 import { useTheme } from '@/composables/use-theme'
 import { useAppStore } from '@/stores/app'
@@ -14,17 +14,16 @@ const appStore = useAppStore()
 const { mode, setMode } = useTheme()
 const loggingOut = ref(false)
 
-const themeOptions: Array<{ label: string, value: ThemeMode }> = [
-  { label: '跟随系统', value: 'auto' },
-  { label: '亮色', value: 'light' },
-  { label: '暗色', value: 'dark' },
+const themeOptions: Array<{ label: string, icon: string, value: ThemeMode }> = [
+  { label: '跟随系统', icon: 'apps', value: 'auto' },
+  { label: '浅色', icon: 'sun', value: 'light' },
+  { label: '深色', icon: 'moon', value: 'dark' },
 ]
-
-const avatarText = computed(() => (userStore.userInfo?.nickname || userStore.userInfo?.username || '客').slice(0, 1).toUpperCase())
 
 function onSelectTheme(next: ThemeMode) {
   setMode(next)
-  feedback.show(`主题已切换为：${themeOptions.find(t => t.value === next)?.label ?? next}`)
+  const target = themeOptions.find(t => t.value === next)
+  feedback.show(`外观已切换为${target?.label ?? next}`)
 }
 
 async function onLogout() {
@@ -44,56 +43,85 @@ async function onLogout() {
 
 <template>
   <DemoTheme>
-    <view class="px-4 pb-8 pt-4">
-      <view class="rounded-card bg-card p-5 shadow-card">
-        <view class="flex flex-row items-center">
-          <view class="h-12 w-12 flex flex-row shrink-0 items-center justify-center rounded-full bg-brand">
-            <text class="type-title text-on-brand">
-              {{ avatarText }}
-            </text>
-          </view>
-          <view class="ml-4">
-            <text class="type-title block text-main">
-              {{ userStore.userInfo?.nickname || userStore.userInfo?.username || '未登录用户' }}
-            </text>
-            <text class="type-caption mt-1 block text-secondary">
-              {{ userStore.isLoggedIn ? `权限项 ${userStore.permissions.length} 条` : '当前未建立后端会话' }}
-            </text>
-          </view>
-        </view>
-      </view>
-
-      <view class="mt-4 rounded-card bg-card p-4 shadow-card">
-        <text class="type-label mb-3 block text-main">
-          外观主题
-        </text>
-        <view class="flex flex-row">
-          <view
-            v-for="item in themeOptions"
-            :key="item.value"
-            class="mr-2 flex-1 rounded-pill py-2 text-center"
-            :class="mode === item.value ? 'bg-brand' : 'bg-sunken'"
-            @click="onSelectTheme(item.value)"
+    <view class="px-5 pb-10 pt-5">
+      <!-- 外观主题三选卡片 -->
+      <text class="type-caption mb-2.5 block px-1 text-secondary">
+        外观主题
+      </text>
+      <view class="flex flex-row">
+        <view
+          v-for="(item, index) in themeOptions"
+          :key="item.value"
+          class="cm-surface-card flex flex-1 flex-col items-center justify-center py-4"
+          :class="[
+            index < themeOptions.length - 1 ? 'mr-2.5' : '',
+            mode === item.value ? 'cm-card-selected cm-icon-brand' : 'cm-icon-muted',
+          ]"
+          @click="onSelectTheme(item.value)"
+        >
+          <wd-icon :name="item.icon" size="20px" />
+          <text
+            class="type-caption mt-2"
+            :class="mode === item.value ? 'text-brand' : 'text-secondary'"
           >
-            <text class="type-caption" :class="mode === item.value ? 'text-on-brand' : 'text-secondary'">
-              {{ item.label }}
-            </text>
-          </view>
+            {{ item.label }}
+          </text>
         </view>
       </view>
 
-      <view class="mt-4 overflow-hidden rounded-card bg-card shadow-card">
-        <wd-cell-group border>
-          <wd-cell title="当前账号" :value="userStore.userInfo?.username || '未登录'" />
-          <wd-cell title="多租户模式" :value="tenantStore.tenantEnabled ? `已开启（${tenantStore.tenantId ?? '默认'}）` : '未开启'" />
-          <wd-cell title="关于" :label="appStore.siteCopyright" prefix-icon="info-circle" />
-        </wd-cell-group>
+      <!-- 账号与环境信息 -->
+      <text class="type-caption mb-2.5 mt-6 block px-1 text-secondary">
+        会话与信息
+      </text>
+      <view class="cm-surface-card overflow-hidden">
+        <view class="flex flex-row items-center justify-between px-4 py-3.5">
+          <text class="type-label text-main">
+            当前账号
+          </text>
+          <text class="type-body text-secondary">
+            {{ userStore.userInfo?.username || '未登录' }}
+          </text>
+        </view>
+        <view class="mx-4 h-px bg-divider" />
+        <view class="flex flex-row items-center justify-between px-4 py-3.5">
+          <text class="type-label text-main">
+            多租户状态
+          </text>
+          <text class="type-body text-secondary">
+            {{ tenantStore.tenantEnabled ? `已启用（${tenantStore.tenantId ?? '默认'}）` : '未启用' }}
+          </text>
+        </view>
+        <view class="mx-4 h-px bg-divider" />
+        <view class="flex flex-row items-center justify-between px-4 py-3.5">
+          <text class="type-label text-main">
+            权限条目
+          </text>
+          <text class="type-body text-secondary">
+            {{ userStore.permissions.length }} 项
+          </text>
+        </view>
+        <view class="mx-4 h-px bg-divider" />
+        <view class="flex flex-row items-center justify-between px-4 py-3.5">
+          <text class="type-label text-main">
+            版权信息
+          </text>
+          <text class="type-caption text-placeholder">
+            {{ appStore.siteTitle }}
+          </text>
+        </view>
       </view>
 
-      <view v-if="userStore.isLoggedIn" class="mt-6">
-        <wd-button block type="danger" variant="plain" :loading="loggingOut" @click="onLogout">
-          退出登录
-        </wd-button>
+      <!-- 退出按钮 -->
+      <view v-if="userStore.isLoggedIn" class="mt-7">
+        <view
+          class="cm-icon-danger h-12 flex flex-row items-center justify-center rounded-xl bg-danger-soft"
+          @click="onLogout"
+        >
+          <wd-icon name="poweroff" size="16px" custom-class="mr-2" />
+          <text class="type-label text-danger">
+            {{ loggingOut ? '退出中...' : '退出当前账号' }}
+          </text>
+        </view>
       </view>
     </view>
   </DemoTheme>

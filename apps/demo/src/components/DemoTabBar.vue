@@ -9,8 +9,6 @@ const props = withDefaults(defineProps<{
   current: string
 }>(), {})
 
-// tabBar.custom 仅微信小程序生效：Web / H5 / App 端原生 tabbar 仍会渲染，
-// 会压在 wd-tabbar 上——主动隐藏，让自定义栏接管。
 onMounted(() => {
   // #ifdef WEB || H5 || APP || APP-PLUS
   uni.hideTabBar({ fail: () => {} })
@@ -40,13 +38,15 @@ function onTabChange({ value }: TabbarChangePayload) {
 </script>
 
 <template>
-  <wd-tabbar fixed safe-area-inset-bottom placeholder :model-value="current" @change="onTabChange">
-    <wd-tabbar-item
-      v-for="item in tabs"
-      :key="item.key"
-      :name="item.key"
-      :title="item.text"
-      :icon="item.icon"
-    />
-  </wd-tabbar>
+  <view class="cm-tabbar-wrap">
+    <wd-tabbar fixed safe-area-inset-bottom placeholder :model-value="current" @change="onTabChange">
+      <wd-tabbar-item
+        v-for="item in tabs"
+        :key="item.key"
+        :name="item.key"
+        :title="item.text"
+        :icon="item.icon"
+      />
+    </wd-tabbar>
+  </view>
 </template>

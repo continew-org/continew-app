@@ -4,24 +4,26 @@ import { onShow } from '@dcloudio/uni-app'
 import { computed, ref } from 'vue'
 import { admin } from '@/api/admin'
 import { feedback } from '@/api/feedback'
+import { useTheme } from '@/composables/use-theme'
 import { useTenantStore } from '@/stores/tenant'
 import { useUserStore } from '@/stores/user'
 import { routeGuard } from '@/utils/auth'
 
 const userStore = useUserStore()
 const tenantStore = useTenantStore()
+const { isDark, toggleTheme } = useTheme()
 const uploadedUrl = ref('')
 
 const avatarText = computed(() => {
-  const name = userStore.userInfo?.nickname || userStore.userInfo?.username || '客'
+  const name = userStore.userInfo?.nickname || userStore.userInfo?.username || 'C'
   return name.slice(0, 1).toUpperCase()
 })
 
 const roleText = computed(() => {
   const names = userStore.userInfo?.roleNames
   if (names && names.length > 0)
-    return names.join(' / ')
-  return userStore.roles.length > 0 ? userStore.roles.join(' / ') : '未分配角色'
+    return names.join(' · ')
+  return userStore.roles.length > 0 ? userStore.roles.join(' · ') : '访客'
 })
 
 onShow(() => {
@@ -35,7 +37,7 @@ async function handleUploadFile(filePath: string, onProgress?: (percent: number)
     parentPath: '/mobile',
     onProgress: p => onProgress?.(p.progress),
   })
-  feedback.success('文件上传成功')
+  feedback.success('上传成功')
   return res.url
 }
 
@@ -62,55 +64,175 @@ function goComponents() {
 
 <template>
   <DemoTheme>
-    <view class="px-4 pb-8 pt-4">
-      <view class="relative overflow-hidden rounded-card bg-brand p-6 shadow-brand">
-        <view class="absolute -right-8 -top-10 h-28 w-28 rounded-full bg-on-brand opacity-10" />
-        <view class="relative flex flex-row items-center">
-          <view class="h-14 w-14 flex flex-row shrink-0 items-center justify-center overflow-hidden rounded-full bg-on-brand">
+    <view class="cm-aura-bg cm-safe-top min-h-screen px-5 pb-24">
+      <!-- 顶部栏 -->
+      <view class="flex flex-row items-center justify-between pt-2">
+        <text class="type-page-title text-main">
+          我的
+        </text>
+        <view
+          class="h-10 w-10 flex flex-row items-center justify-center rounded-full border border-line border-solid bg-card"
+          @click="toggleTheme"
+        >
+          <wd-icon :name="isDark ? 'sun' : 'moon'" size="18px" />
+        </view>
+      </view>
+
+      <!-- 用户身份卡片 -->
+      <view class="cm-surface-panel mt-5 p-5">
+        <view class="flex flex-row items-center">
+          <view class="cm-brand-gradient h-15 w-15 flex flex-row shrink-0 items-center justify-center overflow-hidden rounded-full shadow-brand">
             <image
               v-if="userStore.userInfo?.avatar"
               :src="userStore.userInfo.avatar"
               mode="aspectFill"
               class="h-full w-full"
             />
-            <text v-else class="type-page-title text-brand">
+            <text v-else class="type-page-title text-on-brand">
               {{ avatarText }}
             </text>
           </view>
           <view class="ml-4 flex-1">
-            <text class="type-title block text-on-brand">
-              {{ userStore.userInfo?.nickname || userStore.userInfo?.username || '未登录用户' }}
+            <text class="type-title block text-main">
+              {{ userStore.userInfo?.nickname || userStore.userInfo?.username || '未登录' }}
             </text>
-            <text class="type-caption mt-1 block text-on-brand opacity-80">
-              {{ userStore.isLoggedIn ? `${userStore.userInfo?.deptName || '默认部门'} · ${roleText}` : '登录后同步 ContiNew Admin 账号与权限' }}
+            <text class="type-caption mt-1 block text-secondary">
+              {{ userStore.isLoggedIn ? (userStore.userInfo?.deptName || '默认部门') : '登录后同步企业资料与权限' }}
             </text>
+            <view class="mt-2 flex flex-row flex-wrap items-center">
+              <view class="rounded-pill bg-brand-soft px-2.5 py-0.5">
+                <text class="type-caption text-brand">
+                  {{ roleText }}
+                </text>
+              </view>
+              <view v-if="tenantStore.tenantEnabled && userStore.isLoggedIn" class="ml-2 rounded-pill bg-sunken px-2.5 py-0.5">
+                <text class="type-caption text-secondary">
+                  租户 {{ tenantStore.tenantId ?? '默认' }}
+                </text>
+              </view>
+            </view>
+          </view>
+          <view
+            v-if="userStore.isLoggedIn"
+            class="h-9 w-9 flex flex-row shrink-0 items-center justify-center rounded-full bg-sunken"
+            @click="goEditProfile"
+          >
+            <wd-icon name="edit" size="16px" custom-class="text-secondary" />
+          </view>
+        </view>
+
+        <view v-if="!userStore.isLoggedIn" class="mt-5">
+          <wd-button
+            block
+            custom-style="height:44px;border-radius:12px;font-weight:600;"
+            @click="onLogin"
+          >
+            立即登录
+          </wd-button>
+        </view>
+      </view>
+
+      <!-- 账户与安全 -->
+      <text class="type-caption mb-2.5 mt-6 block px-1 text-secondary">
+        账户与偏好
+      </text>
+      <view class="cm-surface-card overflow-hidden">
+        <template v-if="userStore.isLoggedIn">
+          <view class="flex flex-row items-center justify-between px-4 py-3.5" @click="goEditProfile">
+            <view class="flex flex-row items-center">
+              <view class="cm-icon-brand h-9 w-9 flex flex-row items-center justify-center rounded-xl bg-brand-soft">
+                <wd-icon name="user" size="18px" />
+              </view>
+              <text class="type-label ml-3 text-main">
+                个人资料
+              </text>
+            </view>
+            <view class="cm-icon-muted flex flex-row items-center">
+              <text class="type-caption mr-2 text-secondary">
+                {{ userStore.userInfo?.nickname || '' }}
+              </text>
+              <wd-icon name="arrow-right" size="16px" />
+            </view>
+          </view>
+
+          <view class="mx-4 h-px bg-divider" />
+
+          <view class="flex flex-row items-center justify-between px-4 py-3.5" @click="goChangePassword">
+            <view class="flex flex-row items-center">
+              <view class="cm-icon-warning h-9 w-9 flex flex-row items-center justify-center rounded-xl bg-warning-soft">
+                <wd-icon name="safe" size="18px" />
+              </view>
+              <text class="type-label ml-3 text-main">
+                账户安全
+              </text>
+            </view>
+            <view class="cm-icon-muted flex flex-row items-center">
+              <text class="type-caption mr-2 text-secondary">
+                修改密码
+              </text>
+              <wd-icon name="arrow-right" size="16px" />
+            </view>
+          </view>
+
+          <view class="mx-4 h-px bg-divider" />
+        </template>
+
+        <view class="flex flex-row items-center justify-between px-4 py-3.5" @click="goComponents">
+          <view class="flex flex-row items-center">
+            <view class="cm-icon-purple h-9 w-9 flex flex-row items-center justify-center rounded-xl bg-purple-soft">
+              <wd-icon name="apps" size="18px" />
+            </view>
+            <text class="type-label ml-3 text-main">
+              设计系统
+            </text>
+          </view>
+          <view class="cm-icon-muted">
+            <wd-icon name="arrow-right" size="16px" />
+          </view>
+        </view>
+
+        <view class="mx-4 h-px bg-divider" />
+
+        <view class="flex flex-row items-center justify-between px-4 py-3.5" @click="goSettings">
+          <view class="flex flex-row items-center">
+            <view class="cm-icon-muted h-9 w-9 flex flex-row items-center justify-center rounded-xl bg-sunken">
+              <wd-icon name="settings" size="18px" />
+            </view>
+            <text class="type-label ml-3 text-main">
+              系统设置
+            </text>
+          </view>
+          <view class="cm-icon-muted">
+            <wd-icon name="arrow-right" size="16px" />
           </view>
         </view>
       </view>
 
-      <view class="mt-4 overflow-hidden rounded-card bg-card shadow-card">
-        <wd-cell-group border>
-          <wd-cell v-if="!userStore.isLoggedIn" title="立即登录" label="账号密码（RSA）或手机号验证码登录" prefix-icon="lock" is-link @click="onLogin" />
-          <wd-cell v-else title="编辑个人资料" :value="userStore.userInfo?.nickname || ''" prefix-icon="edit" is-link @click="goEditProfile" />
-          <wd-cell v-if="userStore.isLoggedIn" title="修改密码" label="支持强制改密与 RSA 加密" prefix-icon="safe" is-link @click="goChangePassword" />
-          <wd-cell v-if="tenantStore.tenantEnabled" title="当前租户" :value="tenantStore.tenantId ?? '平台默认租户'" prefix-icon="link" />
-          <wd-cell title="组件与双主题自检" label="查看 Cm* 薄壳与亮暗主题" prefix-icon="apps" is-link @click="goComponents" />
-          <wd-cell title="系统设置" label="主题切换与退出登录" prefix-icon="settings" is-link @click="goSettings" />
-        </wd-cell-group>
-      </view>
-
-      <view v-if="userStore.isLoggedIn" class="mt-4 rounded-card bg-card p-4 shadow-card">
-        <text class="type-title block text-main">
-          附件上传示范（POST /system/common/file）
+      <!-- 附件上传区 -->
+      <template v-if="userStore.isLoggedIn">
+        <text class="type-caption mb-2.5 mt-6 block px-1 text-secondary">
+          文件服务
         </text>
-        <text class="type-caption mb-3 mt-1 block text-secondary">
-          通过 CmUpload + core.upload 走三端 uni.uploadFile，自动携带令牌与租户头。
-        </text>
-        <cm-upload v-model="uploadedUrl" :uploader="handleUploadFile" :limit="1" />
-        <text v-if="uploadedUrl" class="type-caption mt-2 block break-all text-brand">
-          {{ uploadedUrl }}
-        </text>
-      </view>
+        <view class="cm-surface-card p-4">
+          <view class="mb-3 flex flex-row items-center justify-between">
+            <view>
+              <text class="type-label block text-main">
+                快速上传图片
+              </text>
+              <text class="type-caption mt-0.5 block text-secondary">
+                自动携带会话凭证与租户上下文
+              </text>
+            </view>
+            <view class="cm-icon-success h-8 w-8 flex flex-row items-center justify-center rounded-lg bg-success-soft">
+              <wd-icon name="upload" size="16px" />
+            </view>
+          </view>
+          <cm-upload v-model="uploadedUrl" :uploader="handleUploadFile" :limit="1" />
+          <text v-if="uploadedUrl" class="type-caption mt-2 block break-all text-brand">
+            {{ uploadedUrl }}
+          </text>
+        </view>
+      </template>
 
       <DemoTabBar current="profile" />
     </view>
