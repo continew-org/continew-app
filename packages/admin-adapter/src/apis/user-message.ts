@@ -45,7 +45,7 @@ export function createUserMessageApi(client: AdminHttpClient) {
 
   /** 查询未读公告数 */
   function getUnreadNoticeCount() {
-    return client.http.get<number>(`${BASE}/notice/unread`, undefined, { silent: true })
+    return client.http.get<MessageUnreadResp>(`${BASE}/notice/unread`, undefined, { silent: true })
   }
 
   /** 分页查询用户公告 */
