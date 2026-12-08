@@ -1,2 +1,6 @@
+export { default as CmAuth } from './components/cm-auth/CmAuth.vue'
+export { default as CmDictTag } from './components/cm-dict-tag/CmDictTag.vue'
+export type { CmDictTagOption } from './components/cm-dict-tag/CmDictTag.vue'
 export { default as CmEmpty } from './components/cm-empty/CmEmpty.vue'
 export { default as CmPage } from './components/cm-page/CmPage.vue'
+export { default as CmUpload } from './components/cm-upload/CmUpload.vue'

@@ -12,15 +12,31 @@ withDefaults(defineProps<{
   empty?: boolean
   /** 空态文案 */
   emptyText?: string
+  /** 是否展示分页底部状态区 */
+  showFooter?: boolean
+  /** 加载更多中 */
+  loadingMore?: boolean
+  /** 是否已加载完所有数据 */
+  finished?: boolean
+  /** 全部加载完的底部提示文案 */
+  finishedText?: string
+  /** 加载更多按钮文案 */
+  loadMoreText?: string
 }>(), {
   loading: false,
   error: null,
   empty: false,
   emptyText: '暂无数据',
+  showFooter: false,
+  loadingMore: false,
+  finished: false,
+  finishedText: '没有更多了',
+  loadMoreText: '加载更多',
 })
 
 const emit = defineEmits<{
   retry: []
+  loadMore: []
 }>()
 </script>
 
@@ -48,7 +64,18 @@ const emit = defineEmits<{
       <CmEmpty :text="emptyText" />
     </slot>
 
-    <!-- 正常内容 -->
-    <slot v-else />
+    <!-- 正常内容 + 可选分页尾态 -->
+    <template v-else>
+      <slot />
+      <view v-if="showFooter" class="flex flex-row items-center justify-center py-4">
+        <wd-loading v-if="loadingMore" size="16px" />
+        <text v-else-if="finished" class="type-caption text-placeholder">
+          {{ finishedText }}
+        </text>
+        <wd-button v-else size="small" variant="text" @click="emit('loadMore')">
+          {{ loadMoreText }}
+        </wd-button>
+      </view>
+    </template>
   </view>
 </template>
