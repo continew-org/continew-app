@@ -1,27 +1,72 @@
 <script setup lang="ts">
-import type { LoginResult } from '@/api/auth'
-import { pickRouteParam, setStoredUser, setTokens } from '@continew-app/core'
+import { pickRouteParam } from '@continew-app/core'
 import { onLoad } from '@dcloudio/uni-app'
-import { reactive, ref } from 'vue'
-import { loginByAccount, loginByWechat } from '@/api/auth'
+import { computed, reactive, ref } from 'vue'
+import { admin } from '@/api/admin'
 import { feedback } from '@/api/feedback'
+import { useAppStore } from '@/stores/app'
+import { useTenantStore } from '@/stores/tenant'
+import { useUserStore } from '@/stores/user'
 
-const model = reactive({ username: '', password: '' })
+const appStore = useAppStore()
+const tenantStore = useTenantStore()
+const userStore = useUserStore()
+
+const loginTab = ref<'account' | 'phone'>('account')
 const submitting = ref(false)
-
-/** 回跳地址：写接口 401 触发 toLoginPage 时会携带 ?redirect=当前页面 */
 const redirect = ref('')
+
+const captchaEnabled = ref(false)
+const captchaImg = ref('')
+const captchaUuid = ref('')
+const captchaLoading = ref(false)
+
+const accountForm = reactive({
+  tenantCode: '',
+  username: '',
+  password: '',
+  captcha: '',
+})
+
+const phoneForm = reactive({
+  tenantCode: '',
+  phone: '',
+  captcha: '',
+})
+
+const showTenantInput = computed(() => tenantStore.tenantEnabled)
+
+async function loadCaptcha() {
+  if (captchaLoading.value)
+    return
+  captchaLoading.value = true
+  try {
+    const res = await admin.captcha.getImageCaptcha()
+    captchaEnabled.value = Boolean(res.isEnabled)
+    captchaUuid.value = res.uuid || ''
+    captchaImg.value = res.img || ''
+    accountForm.captcha = ''
+  }
+  catch {
+    captchaEnabled.value = false
+  }
+  finally {
+    captchaLoading.value = false
+  }
+}
 
 onLoad(() => {
   const raw = pickRouteParam('redirect')
   redirect.value = raw ? decodeURIComponent(raw) : ''
+  void appStore.initSiteOptions()
+  void tenantStore.initTenantStatus()
+  void loadCaptcha()
 })
 
-async function applyLogin(result: LoginResult) {
-  setTokens({ token: result.token, refreshToken: result.refreshToken })
-  setStoredUser(result.user)
+function finishLogin() {
   feedback.success('登录成功')
-  uni.reLaunch({ url: redirect.value || '/pages/home/index' })
+  const target = redirect.value || '/pages/home/index'
+  uni.reLaunch({ url: target })
 }
 
 function toErrorMessage(err: unknown, fallback: string) {
@@ -31,91 +76,160 @@ function toErrorMessage(err: unknown, fallback: string) {
 async function onAccountLogin() {
   if (submitting.value)
     return
-  if (!model.username.trim() || !model.password.trim()) {
+  if (!accountForm.username.trim() || !accountForm.password.trim()) {
     feedback.error('请输入用户名和密码')
     return
   }
+  if (captchaEnabled.value && !accountForm.captcha.trim()) {
+    feedback.error('请输入图形验证码')
+    return
+  }
+
   submitting.value = true
   try {
-    await applyLogin(await loginByAccount(model.username.trim(), model.password.trim()))
+    const user = await userStore.loginByAccount(
+      {
+        username: accountForm.username.trim(),
+        password: accountForm.password,
+        captcha: captchaEnabled.value ? accountForm.captcha.trim() : undefined,
+        uuid: captchaEnabled.value ? captchaUuid.value : undefined,
+      },
+      { tenantCode: showTenantInput.value ? accountForm.tenantCode.trim() || undefined : undefined },
+    )
+    if (user.pwdExpired) {
+      uni.reLaunch({ url: '/pages/pwd-expired/index?force=1' })
+      return
+    }
+    finishLogin()
   }
   catch (err) {
-    feedback.error(toErrorMessage(err, '登录失败，请稍后重试'))
+    feedback.error(toErrorMessage(err, '登录失败，请检查账号或验证码'))
+    if (captchaEnabled.value) {
+      void loadCaptcha()
+    }
   }
   finally {
     submitting.value = false
   }
 }
 
-// #ifdef MP-WEIXIN
-function onWechatLogin() {
-  uni.login({
-    provider: 'weixin',
-    success: async ({ code }) => {
-      if (!code) {
-        feedback.error('微信登录失败：未获取到 code')
-        return
-      }
-      try {
-        await applyLogin(await loginByWechat(code))
-      }
-      catch (err) {
-        feedback.error(toErrorMessage(err, '微信登录失败，请稍后重试'))
-      }
-    },
-    fail: () => feedback.error('微信登录失败，请检查 appid 配置'),
-  })
+async function onPhoneLogin() {
+  if (submitting.value)
+    return
+  if (!phoneForm.phone.trim() || !phoneForm.captcha.trim()) {
+    feedback.error('请输入手机号与短信验证码')
+    return
+  }
+  submitting.value = true
+  try {
+    await userStore.loginByPhone(
+      {
+        phone: phoneForm.phone.trim(),
+        captcha: phoneForm.captcha.trim(),
+      },
+      { tenantCode: showTenantInput.value ? phoneForm.tenantCode.trim() || undefined : undefined },
+    )
+    finishLogin()
+  }
+  catch (err) {
+    feedback.error(toErrorMessage(err, '手机号登录失败'))
+  }
+  finally {
+    submitting.value = false
+  }
 }
-// #endif
 </script>
 
 <template>
   <DemoTheme>
-    <view class="flex min-h-full flex-col px-6 pb-16 pt-20">
+    <view class="flex min-h-full flex-col px-6 pb-16 pt-14">
       <view class="flex flex-col items-center">
         <view class="h-16 w-16 flex flex-row items-center justify-center rounded-card bg-brand shadow-brand">
           <text class="type-display text-on-brand">
             C
           </text>
         </view>
-        <text class="type-page-title mt-5 text-main">
-          ContiNew App
+        <text class="type-page-title mt-4 text-main">
+          {{ appStore.siteTitle }}
         </text>
-        <text class="type-body mt-2 text-secondary">
-          登录后体验完整 CRUD 演示
+        <text class="type-caption mt-1 text-secondary">
+          ContiNew Admin 多端基座登录
         </text>
       </view>
 
-      <view class="mt-10 rounded-card bg-card p-5 shadow-card">
-        <wd-input v-model="model.username" placeholder="用户名" clearable />
-        <view class="mt-2">
-          <wd-input v-model="model.password" placeholder="密码" show-password clearable />
+      <view class="mt-8 rounded-card bg-card p-5 shadow-card">
+        <view class="mb-4 flex flex-row rounded-pill bg-sunken p-1">
+          <view
+            class="flex-1 rounded-pill py-2 text-center"
+            :class="loginTab === 'account' ? 'bg-card shadow-card' : ''"
+            @click="loginTab = 'account'"
+          >
+            <text class="type-label" :class="loginTab === 'account' ? 'text-brand' : 'text-secondary'">
+              账号登录
+            </text>
+          </view>
+          <view
+            class="flex-1 rounded-pill py-2 text-center"
+            :class="loginTab === 'phone' ? 'bg-card shadow-card' : ''"
+            @click="loginTab = 'phone'"
+          >
+            <text class="type-label" :class="loginTab === 'phone' ? 'text-brand' : 'text-secondary'">
+              手机登录
+            </text>
+          </view>
         </view>
-        <view class="mt-6">
-          <wd-button block :loading="submitting" @click="onAccountLogin">
-            登录
-          </wd-button>
-        </view>
+
+        <template v-if="loginTab === 'account'">
+          <view v-if="showTenantInput" class="mb-2">
+            <wd-input v-model="accountForm.tenantCode" placeholder="租户编码（默认平台租户可留空）" clearable />
+          </view>
+          <wd-input v-model="accountForm.username" placeholder="用户名" clearable />
+          <view class="mt-2">
+            <wd-input v-model="accountForm.password" placeholder="密码（提交时自动 RSA 加密）" show-password clearable />
+          </view>
+          <view v-if="captchaEnabled" class="mt-2 flex flex-row items-center">
+            <view class="flex-1">
+              <wd-input v-model="accountForm.captcha" placeholder="图形验证码" clearable />
+            </view>
+            <view
+              class="ml-3 h-10 w-28 flex flex-row shrink-0 items-center justify-center overflow-hidden rounded-lg border border-line border-solid bg-sunken"
+              @click="loadCaptcha"
+            >
+              <image v-if="captchaImg" :src="captchaImg" mode="aspectFit" class="h-full w-full" />
+              <text v-else class="type-caption text-secondary">
+                {{ captchaLoading ? '加载中' : '刷新' }}
+              </text>
+            </view>
+          </view>
+          <view class="mt-6">
+            <wd-button block :loading="submitting" @click="onAccountLogin">
+              登录
+            </wd-button>
+          </view>
+        </template>
+
+        <template v-else>
+          <view v-if="showTenantInput" class="mb-2">
+            <wd-input v-model="phoneForm.tenantCode" placeholder="租户编码（默认平台租户可留空）" clearable />
+          </view>
+          <wd-input v-model="phoneForm.phone" placeholder="手机号" type="number" clearable />
+          <view class="mt-2">
+            <wd-input v-model="phoneForm.captcha" placeholder="短信验证码" clearable />
+          </view>
+          <view class="mt-6">
+            <wd-button block :loading="submitting" @click="onPhoneLogin">
+              手机号登录
+            </wd-button>
+          </view>
+        </template>
       </view>
 
-      <!-- #ifdef MP-WEIXIN -->
-      <view class="mt-8 flex flex-row items-center">
-        <view class="h-px flex-1 bg-divider" />
-        <text class="type-caption mx-3 text-placeholder">
-          其他登录方式
+      <view class="mt-8 text-center">
+        <text class="type-caption block text-placeholder">
+          开发环境默认账号 admin / admin123
         </text>
-        <view class="h-px flex-1 bg-divider" />
-      </view>
-      <view class="mt-4">
-        <wd-button block variant="plain" @click="onWechatLogin">
-          微信一键登录
-        </wd-button>
-      </view>
-      <!-- #endif -->
-
-      <view class="mt-10 text-center">
-        <text class="type-caption text-placeholder">
-          演示账号 admin / 123456
+        <text v-if="showTenantInput" class="type-caption mt-1 block text-placeholder">
+          已检测到后端开启多租户（留空即登录平台默认租户）
         </text>
       </view>
     </view>

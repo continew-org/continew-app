@@ -350,6 +350,9 @@ importers:
 
   apps/demo:
     dependencies:
+      '@continew-app/admin-adapter':
+        specifier: workspace:*
+        version: link:../../packages/admin-adapter
       '@continew-app/core':
         specifier: workspace:*
         version: link:../../packages/core

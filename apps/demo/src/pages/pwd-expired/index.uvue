@@ -1,0 +1,95 @@
+<script setup lang="ts">
+import { pickRouteParam, safeBack } from '@continew-app/core'
+import { onLoad } from '@dcloudio/uni-app'
+import { reactive, ref } from 'vue'
+import { admin } from '@/api/admin'
+import { feedback } from '@/api/feedback'
+import { useUserStore } from '@/stores/user'
+
+const userStore = useUserStore()
+const forced = ref(false)
+const submitting = ref(false)
+
+const form = reactive({
+  oldPassword: '',
+  newPassword: '',
+  confirmPassword: '',
+})
+
+onLoad(() => {
+  forced.value = pickRouteParam('force') === '1'
+})
+
+async function onSubmit() {
+  if (submitting.value)
+    return
+  if (!form.oldPassword.trim()) {
+    feedback.error('请输入当前密码')
+    return
+  }
+  if (form.newPassword.length < 8) {
+    feedback.error('新密码长度至少 8 位')
+    return
+  }
+  if (form.newPassword !== form.confirmPassword) {
+    feedback.error('两次输入的新密码不一致')
+    return
+  }
+
+  submitting.value = true
+  try {
+    await admin.userProfile.updatePassword({
+      oldPassword: form.oldPassword,
+      newPassword: form.newPassword,
+    })
+    feedback.success('密码修改成功，请重新登录')
+    await userStore.logout()
+    uni.reLaunch({ url: '/pages/login/index' })
+  }
+  catch {
+    // 业务错误由请求层统一提示
+  }
+  finally {
+    submitting.value = false
+  }
+}
+
+function onCancel() {
+  safeBack('/pages/profile/index')
+}
+</script>
+
+<template>
+  <DemoTheme>
+    <view class="px-4 pb-8 pt-4">
+      <view v-if="forced" class="mb-4 rounded-card bg-brand-soft p-4">
+        <text class="type-label block text-brand">
+          安全提示
+        </text>
+        <text class="type-caption mt-1 block text-secondary">
+          当前账号密码已过期（428），请先修改密码后再继续使用。
+        </text>
+      </view>
+
+      <view class="rounded-card bg-card p-5 shadow-card">
+        <wd-input v-model="form.oldPassword" placeholder="当前密码" show-password clearable />
+        <view class="mt-2">
+          <wd-input v-model="form.newPassword" placeholder="新密码（至少 8 位，自动 RSA 加密）" show-password clearable />
+        </view>
+        <view class="mt-2">
+          <wd-input v-model="form.confirmPassword" placeholder="确认新密码" show-password clearable />
+        </view>
+        <view class="mt-6">
+          <wd-button block :loading="submitting" @click="onSubmit">
+            确认修改
+          </wd-button>
+        </view>
+        <view v-if="!forced" class="mt-3">
+          <wd-button block variant="plain" @click="onCancel">
+            返回
+          </wd-button>
+        </view>
+      </view>
+    </view>
+  </DemoTheme>
+</template>

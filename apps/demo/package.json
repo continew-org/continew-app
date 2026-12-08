@@ -17,6 +17,7 @@
     "typecheck": "vue-tsc --noEmit && tsc -p tsconfig.node.json --noEmit"
   },
   "dependencies": {
+    "@continew-app/admin-adapter": "workspace:*",
     "@continew-app/core": "workspace:*",
     "@continew-app/ui": "workspace:*",
     "@dcloudio/uni-app": "catalog:",

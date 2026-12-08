@@ -1,15 +1,81 @@
 <script setup lang="ts">
-import { confirmDelete } from '@continew-app/core'
+import { onShow } from '@dcloudio/uni-app'
+import { computed, ref } from 'vue'
+import { admin } from '@/api/admin'
 import { feedback } from '@/api/feedback'
+import { useAppStore } from '@/stores/app'
+import { useTenantStore } from '@/stores/tenant'
+import { useUserStore } from '@/stores/user'
+import { routeGuard } from '@/utils/auth'
 
-async function onDemoConfirm() {
-  if (await confirmDelete({ content: '这是 confirmDelete 统一删除确认的演示。' })) {
-    feedback.success('已确认（演示）')
+const appStore = useAppStore()
+const tenantStore = useTenantStore()
+const userStore = useUserStore()
+
+const unreadMessageTotal = ref(0)
+const unreadNoticeTotal = ref(0)
+
+const greetingName = computed(() => userStore.userInfo?.nickname || userStore.userInfo?.username || '访客')
+const roleSummary = computed(() => {
+  const names = userStore.userInfo?.roleNames
+  if (names && names.length > 0)
+    return names.join(' · ')
+  return userStore.roles.length > 0 ? userStore.roles.join(' · ') : '未登录'
+})
+
+async function loadSummary() {
+  if (!userStore.isLoggedIn) {
+    unreadMessageTotal.value = 0
+    unreadNoticeTotal.value = 0
+    return
   }
+  await userStore.ensureUserInfo()
+  const [msgRes, noticeRes] = await Promise.allSettled([
+    admin.userMessage.getUnreadMessageCount(),
+    admin.userMessage.getUnreadNoticeCount(),
+  ])
+  if (msgRes.status === 'fulfilled') {
+    unreadMessageTotal.value = Number(msgRes.value?.total ?? 0)
+  }
+  if (noticeRes.status === 'fulfilled') {
+    unreadNoticeTotal.value = Number(noticeRes.value ?? 0)
+  }
+}
+
+onShow(() => {
+  void appStore.initSiteOptions()
+  void tenantStore.initTenantStatus()
+  if (userStore.isLoggedIn) {
+    void loadSummary()
+  }
+})
+
+function goMessages() {
+  uni.switchTab({ url: '/pages/message/index' })
+}
+
+function goProfileEdit() {
+  routeGuard.navigate('/pages/profile-edit/index')
+}
+
+function goChangePassword() {
+  routeGuard.navigate('/pages/pwd-expired/index')
+}
+
+function goSettings() {
+  uni.navigateTo({ url: '/pages/settings/index' })
+}
+
+function goComponents() {
+  uni.navigateTo({ url: '/pages/components/index' })
 }
 
 function goLogin() {
   uni.navigateTo({ url: '/pages/login/index' })
+}
+
+function onPermShortcut(label: string) {
+  feedback.show(`已通过权限校验：${label}`)
 }
 </script>
 
@@ -17,18 +83,16 @@ function goLogin() {
   <DemoTheme>
     <view class="px-4 pb-8 pt-4">
       <view class="relative overflow-hidden rounded-card bg-brand p-6 shadow-brand">
-        <!-- 品牌底恒为蓝色系，其上的装饰一律用 *-on-brand（亮色下是白、暗色下是深色）。
-             不要在这里写死白色类名：那在暗色模式里是硬编码，会被红线扫描拦下。 -->
         <view class="absolute -right-8 -top-10 h-28 w-28 rounded-full bg-on-brand opacity-10" />
         <view class="absolute -bottom-12 right-10 h-24 w-24 rounded-full bg-on-brand opacity-10" />
         <view class="relative">
-          <text class="block type-page-title text-on-brand">
-            ContiNew App
+          <text class="type-page-title block text-on-brand">
+            {{ appStore.siteTitle }}
           </text>
-          <text class="type-body mt-2 block text-on-brand opacity-80">
-            面向 vibe coding 的多端工程底座，工程治理与 AI 协作是差异化所在
+          <text class="type-body mt-2 block text-on-brand opacity-85">
+            {{ userStore.isLoggedIn ? `欢迎回来，${greetingName}（${roleSummary}）` : appStore.siteDescription }}
           </text>
-          <view class="mt-4 flex flex-row">
+          <view class="mt-4 flex flex-row flex-wrap items-center">
             <view class="rounded-pill border border-on-brand border-solid px-3 py-0.5">
               <text class="type-caption text-on-brand opacity-90">
                 uni-app x
@@ -36,48 +100,74 @@ function goLogin() {
             </view>
             <view class="ml-2 rounded-pill border border-on-brand border-solid px-3 py-0.5">
               <text class="type-caption text-on-brand opacity-90">
-                Vapor
+                ContiNew Admin
               </text>
             </view>
-            <view class="ml-2 rounded-pill border border-on-brand border-solid px-3 py-0.5">
+            <view v-if="tenantStore.tenantEnabled" class="ml-2 rounded-pill border border-on-brand border-solid px-3 py-0.5">
               <text class="type-caption text-on-brand opacity-90">
-                多端一套代码
+                租户 {{ tenantStore.tenantId ?? '默认' }}
               </text>
             </view>
           </view>
         </view>
       </view>
 
-      <text class="mb-3 mt-5 block type-title text-main">
-        核心机制
+      <view v-if="!userStore.isLoggedIn" class="mt-4 rounded-card bg-card p-5 shadow-card">
+        <text class="type-title block text-main">
+          尚未登录 ContiNew Admin
+        </text>
+        <text class="type-body mt-1 block text-secondary">
+          登录后可体验真实权限控制、数据字典、站内消息、资料修改与令牌静默刷新。
+        </text>
+        <view class="mt-4">
+          <wd-button block @click="goLogin">
+            立即登录
+          </wd-button>
+        </view>
+      </view>
+
+      <view v-else class="mt-4 flex flex-row">
+        <view class="mr-2 flex-1 rounded-card bg-card p-4 shadow-card" @click="goMessages">
+          <text class="type-caption block text-secondary">
+            未读消息
+          </text>
+          <text class="type-display mt-1 block text-brand">
+            {{ unreadMessageTotal }}
+          </text>
+        </view>
+        <view class="ml-2 flex-1 rounded-card bg-card p-4 shadow-card" @click="goMessages">
+          <text class="type-caption block text-secondary">
+            未读公告
+          </text>
+          <text class="type-display mt-1 block text-main">
+            {{ unreadNoticeTotal }}
+          </text>
+        </view>
+      </view>
+
+      <text class="type-title mb-3 mt-5 block text-main">
+        快捷入口（权限控制示范）
       </text>
       <view class="overflow-hidden rounded-card bg-card shadow-card">
         <wd-cell-group border>
-          <wd-cell title="统一请求层" label="token 注入 · 401 恢复" prefix-icon="link" />
-          <wd-cell title="会话管理" label="单飞刷新 · 兜底返回" prefix-icon="lock" />
-          <wd-cell title="列表三态" label="useList + CmPage" prefix-icon="list" />
+          <cm-auth :permissions="userStore.permissions" required="system:user:list">
+            <wd-cell title="用户管理权限入口" label="需要 system:user:list 权限可见" prefix-icon="user" is-link @click="onPermShortcut('用户管理')" />
+          </cm-auth>
+          <cm-auth :permissions="userStore.permissions" required="system:notice:list">
+            <wd-cell title="通知公告中心" label="对接 /user/message/notice 真实分页" prefix-icon="notification" is-link @click="goMessages" />
+          </cm-auth>
+          <wd-cell title="编辑个人资料" label="对接 PATCH /user/profile/basic/info" prefix-icon="edit" is-link @click="goProfileEdit" />
+          <wd-cell title="修改登录密码" label="自动 RSA 加密 + 428 过期拦截" prefix-icon="lock" is-link @click="goChangePassword" />
         </wd-cell-group>
       </view>
 
-      <text class="mb-3 mt-5 block type-title text-main">
-        原子类与组件
+      <text class="type-title mb-3 mt-5 block text-main">
+        工程与组件基线
       </text>
       <view class="overflow-hidden rounded-card bg-card shadow-card">
         <wd-cell-group border>
-          <wd-cell title="Tailwind 语法" label="AI 语料最丰富的原子类" prefix-icon="code" />
-          <wd-cell title="Wot UI X 主题" label="defineTheme + useGlobalConfig" prefix-icon="bg-colors" />
-          <wd-cell title="Cm* 薄壳" label="CmPage / CmEmpty 等" prefix-icon="module-fill" />
-        </wd-cell-group>
-      </view>
-
-      <text class="mb-3 mt-5 block type-title text-main">
-        交互规范
-      </text>
-      <view class="overflow-hidden rounded-card bg-card shadow-card">
-        <wd-cell-group border>
-          <wd-cell title="统一删除确认" label="confirmDelete 全应用一致" prefix-icon="delete" is-link @click="onDemoConfirm" />
-          <wd-cell title="登录页" label="账号密码 + 微信一键" prefix-icon="lock" is-link @click="goLogin" />
-          <wd-cell title="不裸调 uni API" label="一律走 core 封装" prefix-icon="exclamation-circle" />
+          <wd-cell title="组件与双主题自检" label="CmAuth / CmDictTag / CmUpload / 暗色模式" prefix-icon="apps" is-link @click="goComponents" />
+          <wd-cell title="系统设置" label="亮暗主题切换与会话管理" prefix-icon="settings" is-link @click="goSettings" />
         </wd-cell-group>
       </view>
 

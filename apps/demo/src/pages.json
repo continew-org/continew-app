@@ -9,13 +9,13 @@
     {
       "path": "pages/home/index",
       "style": {
-        "navigationBarTitleText": "首页"
+        "navigationBarTitleText": "工作台"
       }
     },
     {
-      "path": "pages/components/index",
+      "path": "pages/message/index",
       "style": {
-        "navigationBarTitleText": "组件"
+        "navigationBarTitleText": "消息中心"
       }
     },
     {
@@ -25,27 +25,39 @@
       }
     },
     {
-      "path": "pages/detail/index",
-      "style": {
-        "navigationBarTitleText": "详情"
-      }
-    },
-    {
       "path": "pages/login/index",
       "style": {
         "navigationBarTitleText": "登录"
       }
     },
     {
-      "path": "pages/form/index",
+      "path": "pages/pwd-expired/index",
       "style": {
-        "navigationBarTitleText": "表单"
+        "navigationBarTitleText": "修改密码"
+      }
+    },
+    {
+      "path": "pages/message-detail/index",
+      "style": {
+        "navigationBarTitleText": "详情"
+      }
+    },
+    {
+      "path": "pages/profile-edit/index",
+      "style": {
+        "navigationBarTitleText": "编辑资料"
       }
     },
     {
       "path": "pages/settings/index",
       "style": {
-        "navigationBarTitleText": "设置"
+        "navigationBarTitleText": "系统设置"
+      }
+    },
+    {
+      "path": "pages/components/index",
+      "style": {
+        "navigationBarTitleText": "组件与主题"
       }
     }
   ],
@@ -65,11 +77,11 @@
     "list": [
       {
         "pagePath": "pages/home/index",
-        "text": "首页"
+        "text": "工作台"
       },
       {
-        "pagePath": "pages/components/index",
-        "text": "组件"
+        "pagePath": "pages/message/index",
+        "text": "消息"
       },
       {
         "pagePath": "pages/profile/index",

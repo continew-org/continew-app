@@ -1,18 +1,44 @@
 <script setup lang="ts">
-import { clearSession, getStoredUser, toLoginPage } from '@continew-app/core'
+import type { ThemeMode } from '@/composables/use-theme'
+import { toLoginPage } from '@continew-app/core'
 import { computed, ref } from 'vue'
 import { feedback } from '@/api/feedback'
+import { useTheme } from '@/composables/use-theme'
+import { useAppStore } from '@/stores/app'
+import { useTenantStore } from '@/stores/tenant'
+import { useUserStore } from '@/stores/user'
 
-const user = ref(getStoredUser())
+const userStore = useUserStore()
+const tenantStore = useTenantStore()
+const appStore = useAppStore()
+const { mode, setMode } = useTheme()
+const loggingOut = ref(false)
 
-// 头像占位：品牌色圆 + 昵称首字符，不依赖外部头像图（离线可用）
-const avatarText = computed(() => (user.value?.nickname ?? '客').slice(0, 1))
+const themeOptions: Array<{ label: string, value: ThemeMode }> = [
+  { label: '跟随系统', value: 'auto' },
+  { label: '亮色', value: 'light' },
+  { label: '暗色', value: 'dark' },
+]
 
-function onLogout() {
-  clearSession()
-  feedback.success('已退出登录')
-  // 去登录页并携带回跳地址，重新登录后回到本页
-  toLoginPage()
+const avatarText = computed(() => (userStore.userInfo?.nickname || userStore.userInfo?.username || '客').slice(0, 1).toUpperCase())
+
+function onSelectTheme(next: ThemeMode) {
+  setMode(next)
+  feedback.show(`主题已切换为：${themeOptions.find(t => t.value === next)?.label ?? next}`)
+}
+
+async function onLogout() {
+  if (loggingOut.value)
+    return
+  loggingOut.value = true
+  try {
+    await userStore.logout()
+    feedback.success('已退出登录')
+    toLoginPage('/pages/login/index')
+  }
+  finally {
+    loggingOut.value = false
+  }
 }
 </script>
 
@@ -27,11 +53,30 @@ function onLogout() {
             </text>
           </view>
           <view class="ml-4">
-            <text class="block type-title text-main">
-              {{ user?.nickname ?? '未登录用户' }}
+            <text class="type-title block text-main">
+              {{ userStore.userInfo?.nickname || userStore.userInfo?.username || '未登录用户' }}
             </text>
             <text class="type-caption mt-1 block text-secondary">
-              ContiNew App 演示账号
+              {{ userStore.isLoggedIn ? `权限项 ${userStore.permissions.length} 条` : '当前未建立后端会话' }}
+            </text>
+          </view>
+        </view>
+      </view>
+
+      <view class="mt-4 rounded-card bg-card p-4 shadow-card">
+        <text class="type-label mb-3 block text-main">
+          外观主题
+        </text>
+        <view class="flex flex-row">
+          <view
+            v-for="item in themeOptions"
+            :key="item.value"
+            class="mr-2 flex-1 rounded-pill py-2 text-center"
+            :class="mode === item.value ? 'bg-brand' : 'bg-sunken'"
+            @click="onSelectTheme(item.value)"
+          >
+            <text class="type-caption" :class="mode === item.value ? 'text-on-brand' : 'text-secondary'">
+              {{ item.label }}
             </text>
           </view>
         </view>
@@ -39,13 +84,14 @@ function onLogout() {
 
       <view class="mt-4 overflow-hidden rounded-card bg-card shadow-card">
         <wd-cell-group border>
-          <wd-cell title="当前账号" :value="user?.nickname ?? '未登录'" />
-          <wd-cell title="关于" label="OpenContiNew 社区" prefix-icon="info-circle" is-link @click="feedback.show('OpenContiNew 社区（演示）')" />
+          <wd-cell title="当前账号" :value="userStore.userInfo?.username || '未登录'" />
+          <wd-cell title="多租户模式" :value="tenantStore.tenantEnabled ? `已开启（${tenantStore.tenantId ?? '默认'}）` : '未开启'" />
+          <wd-cell title="关于" :label="appStore.siteCopyright" prefix-icon="info-circle" />
         </wd-cell-group>
       </view>
 
-      <view class="mt-6">
-        <wd-button block type="danger" variant="plain" @click="onLogout">
+      <view v-if="userStore.isLoggedIn" class="mt-6">
+        <wd-button block type="danger" variant="plain" :loading="loggingOut" @click="onLogout">
           退出登录
         </wd-button>
       </view>

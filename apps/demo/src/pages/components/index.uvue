@@ -1,47 +1,23 @@
 <script setup lang="ts">
-import type { DemoItem } from '@/api/demo'
-import { confirmDelete, useList } from '@continew-app/core'
-import { onShow } from '@dcloudio/uni-app'
-import { consumeListDirty, deleteDemoItem, fetchDemoItems, markListDirty } from '@/api/demo'
+import type { CmDictTagOption } from '@continew-app/ui'
+import { confirmDelete } from '@continew-app/core'
 import { feedback } from '@/api/feedback'
+import { useTheme } from '@/composables/use-theme'
 
-const { list, loading, error, refresh } = useList<DemoItem>({
-  fetcher: async (page, size) => {
-    const res = await fetchDemoItems(page, size)
-    return res.items
-  },
-  size: 8,
-})
+const { isDark, toggleTheme } = useTheme()
 
-// 表单页（新增 / 编辑）保存后返回时刷新列表
-onShow(() => {
-  if (consumeListDirty())
-    refresh()
-})
+const demoDictOptions: CmDictTagOption[] = [
+  { label: '启用', value: 1, extra: 'success' },
+  { label: '禁用', value: 2, extra: 'danger' },
+  { label: '审核中', value: 3, extra: 'warning' },
+  { label: '公告', value: 4, extra: 'primary' },
+]
 
-function goCreate() {
-  uni.navigateTo({ url: '/pages/form/index' })
-}
+const samplePermissions = ['system:user:list']
 
-function goDetail(item: DemoItem) {
-  uni.navigateTo({ url: `/pages/detail/index?id=${item.id}` })
-}
-
-function goEdit(item: DemoItem) {
-  uni.navigateTo({ url: `/pages/form/index?id=${item.id}` })
-}
-
-async function onDelete(item: DemoItem) {
-  if (!(await confirmDelete({ content: `确定删除「${item.title}」吗？` })))
-    return
-  try {
-    await deleteDemoItem(item.id)
-    markListDirty()
-    feedback.success('已删除')
-    refresh()
-  }
-  catch {
-    // 错误提示由请求层统一 toast，这里仅终止删除流程
+async function onDemoConfirm() {
+  if (await confirmDelete({ content: '确认执行统一删除确认弹窗（confirmDelete）演示？' })) {
+    feedback.success('已确认')
   }
 }
 </script>
@@ -49,47 +25,74 @@ async function onDelete(item: DemoItem) {
 <template>
   <DemoTheme>
     <view class="px-4 pb-8 pt-4">
-      <cm-page :loading="loading && list.length === 0" :error="error" :empty="!loading && list.length === 0" @retry="refresh">
-        <view class="mb-4">
-          <wd-button block @click="goCreate">
-            新增条目
+      <view class="rounded-card bg-card p-5 shadow-card">
+        <view class="flex flex-row items-center justify-between">
+          <view>
+            <text class="type-title block text-main">
+              双主题与 Cm* 薄壳自检
+            </text>
+            <text class="type-caption mt-1 block text-secondary">
+              当前模式：{{ isDark ? '暗色（dark）' : '亮色（light）' }}
+            </text>
+          </view>
+          <wd-button size="small" variant="plain" @click="toggleTheme">
+            切换主题
           </wd-button>
         </view>
+      </view>
 
-        <wd-swipe-action
-          v-for="item in list"
-          :key="item.id"
-          custom-class="mb-3 overflow-hidden rounded-card bg-card shadow-card"
-        >
-          <wd-cell
-            :title="item.title"
-            label="左滑编辑 / 删除"
-            is-link
-            @click="goDetail(item)"
-          />
-          <template #right>
-            <view class="h-full flex flex-row items-stretch">
-              <wd-button custom-style="height:100%;width:80px;border-radius:0;" variant="plain" @click="goEdit(item)">
-                编辑
-              </wd-button>
-              <wd-button custom-style="height:100%;width:80px;border-radius:0;" type="danger" @click="onDelete(item)">
-                删除
-              </wd-button>
-            </view>
-          </template>
-        </wd-swipe-action>
-
-        <view v-if="loading && list.length > 0" class="flex flex-row justify-center py-4">
-          <wd-loading size="16px" />
+      <text class="type-title mb-3 mt-5 block text-main">
+        CmDictTag 字典标签
+      </text>
+      <view class="flex flex-row flex-wrap rounded-card bg-card p-4 shadow-card">
+        <view v-for="item in demoDictOptions" :key="item.value" class="mb-2 mr-2">
+          <cm-dict-tag :options="demoDictOptions" :value="item.value" />
         </view>
-        <view v-else-if="!loading" class="pt-2 text-center">
-          <text class="type-caption text-placeholder">
-            没有更多了
+      </view>
+
+      <text class="type-title mb-3 mt-5 block text-main">
+        CmAuth 权限容器
+      </text>
+      <view class="rounded-card bg-card p-4 shadow-card">
+        <cm-auth :permissions="samplePermissions" required="system:user:list">
+          <text class="type-body block text-success">
+            ✓ 拥有 system:user:list，内容正常渲染
           </text>
-        </view>
-      </cm-page>
+        </cm-auth>
+        <cm-auth :permissions="samplePermissions" required="system:user:delete">
+          <text class="type-body block text-danger">
+            无权限时不会显示
+          </text>
+          <template #fallback>
+            <text class="type-caption mt-2 block text-secondary">
+              ○ 缺少 system:user:delete，已落入 #fallback 插槽
+            </text>
+          </template>
+        </cm-auth>
+      </view>
 
-      <DemoTabBar current="components" />
+      <text class="type-title mb-3 mt-5 block text-main">
+        统一反馈与确认规范
+      </text>
+      <view class="flex flex-row rounded-card bg-card p-4 shadow-card">
+        <view class="mr-2 flex-1">
+          <wd-button block size="small" @click="feedback.success('来自 createGlobalFeedback')">
+            成功提示
+          </wd-button>
+        </view>
+        <view class="ml-2 flex-1">
+          <wd-button block size="small" type="danger" variant="plain" @click="onDemoConfirm">
+            删除确认
+          </wd-button>
+        </view>
+      </view>
+
+      <text class="type-title mb-3 mt-5 block text-main">
+        CmEmpty 空态占位
+      </text>
+      <view class="rounded-card bg-card shadow-card">
+        <cm-empty text="标准空状态占位组件" />
+      </view>
     </view>
   </DemoTheme>
 </template>

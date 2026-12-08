@@ -1,24 +1,62 @@
 <script setup lang="ts">
-import { getStoredUser, toLoginPage } from '@continew-app/core'
+import { toLoginPage } from '@continew-app/core'
+import { onShow } from '@dcloudio/uni-app'
 import { computed, ref } from 'vue'
+import { admin } from '@/api/admin'
 import { feedback } from '@/api/feedback'
+import { useTenantStore } from '@/stores/tenant'
+import { useUserStore } from '@/stores/user'
+import { routeGuard } from '@/utils/auth'
 
-const user = ref(getStoredUser())
+const userStore = useUserStore()
+const tenantStore = useTenantStore()
+const uploadedUrl = ref('')
 
-// 头像占位：白色圆 + 品牌色首字符，不依赖外部头像图（离线可用）
-const avatarText = computed(() => (user.value?.nickname ?? '客').slice(0, 1))
+const avatarText = computed(() => {
+  const name = userStore.userInfo?.nickname || userStore.userInfo?.username || '客'
+  return name.slice(0, 1).toUpperCase()
+})
+
+const roleText = computed(() => {
+  const names = userStore.userInfo?.roleNames
+  if (names && names.length > 0)
+    return names.join(' / ')
+  return userStore.roles.length > 0 ? userStore.roles.join(' / ') : '未分配角色'
+})
+
+onShow(() => {
+  if (userStore.isLoggedIn) {
+    void userStore.ensureUserInfo()
+  }
+})
+
+async function handleUploadFile(filePath: string, onProgress?: (percent: number) => void) {
+  const res = await admin.common.uploadFile(filePath, {
+    parentPath: '/mobile',
+    onProgress: p => onProgress?.(p.progress),
+  })
+  feedback.success('文件上传成功')
+  return res.url
+}
 
 function onLogin() {
-  // 去登录页并携带回跳地址，重新登录后回到本页
-  toLoginPage()
+  toLoginPage('/pages/login/index')
+}
+
+function goEditProfile() {
+  routeGuard.navigate('/pages/profile-edit/index')
+}
+
+function goChangePassword() {
+  routeGuard.navigate('/pages/pwd-expired/index')
 }
 
 function goSettings() {
   uni.navigateTo({ url: '/pages/settings/index' })
 }
 
-function onAbout() {
-  feedback.show('OpenContiNew 社区（演示）')
+function goComponents() {
+  uni.navigateTo({ url: '/pages/components/index' })
 }
 </script>
 
@@ -26,20 +64,25 @@ function onAbout() {
   <DemoTheme>
     <view class="px-4 pb-8 pt-4">
       <view class="relative overflow-hidden rounded-card bg-brand p-6 shadow-brand">
-        <!-- 品牌底上的装饰与头像圆用 *-on-brand：亮色下是白、暗色下是深色，两个主题都成立 -->
         <view class="absolute -right-8 -top-10 h-28 w-28 rounded-full bg-on-brand opacity-10" />
         <view class="relative flex flex-row items-center">
-          <view class="h-14 w-14 flex flex-row shrink-0 items-center justify-center rounded-full bg-on-brand">
-            <text class="type-page-title text-brand">
+          <view class="h-14 w-14 flex flex-row shrink-0 items-center justify-center overflow-hidden rounded-full bg-on-brand">
+            <image
+              v-if="userStore.userInfo?.avatar"
+              :src="userStore.userInfo.avatar"
+              mode="aspectFill"
+              class="h-full w-full"
+            />
+            <text v-else class="type-page-title text-brand">
               {{ avatarText }}
             </text>
           </view>
-          <view class="ml-4">
-            <text class="block type-title text-on-brand">
-              {{ user?.nickname ?? '未登录用户' }}
+          <view class="ml-4 flex-1">
+            <text class="type-title block text-on-brand">
+              {{ userStore.userInfo?.nickname || userStore.userInfo?.username || '未登录用户' }}
             </text>
             <text class="type-caption mt-1 block text-on-brand opacity-80">
-              {{ user ? 'ContiNew App 演示账号' : '登录后体验完整 CRUD 演示' }}
+              {{ userStore.isLoggedIn ? `${userStore.userInfo?.deptName || '默认部门'} · ${roleText}` : '登录后同步 ContiNew Admin 账号与权限' }}
             </text>
           </view>
         </view>
@@ -47,10 +90,26 @@ function onAbout() {
 
       <view class="mt-4 overflow-hidden rounded-card bg-card shadow-card">
         <wd-cell-group border>
-          <wd-cell v-if="!user" title="去登录" label="账号密码 + 微信一键（会话链路演示）" prefix-icon="lock" is-link @click="onLogin" />
-          <wd-cell title="设置" label="会话信息与退出登录" prefix-icon="settings" is-link @click="goSettings" />
-          <wd-cell title="关于" label="OpenContiNew 社区" prefix-icon="info-circle" is-link @click="onAbout" />
+          <wd-cell v-if="!userStore.isLoggedIn" title="立即登录" label="账号密码（RSA）或手机号验证码登录" prefix-icon="lock" is-link @click="onLogin" />
+          <wd-cell v-else title="编辑个人资料" :value="userStore.userInfo?.nickname || ''" prefix-icon="edit" is-link @click="goEditProfile" />
+          <wd-cell v-if="userStore.isLoggedIn" title="修改密码" label="支持强制改密与 RSA 加密" prefix-icon="safe" is-link @click="goChangePassword" />
+          <wd-cell v-if="tenantStore.tenantEnabled" title="当前租户" :value="tenantStore.tenantId ?? '平台默认租户'" prefix-icon="link" />
+          <wd-cell title="组件与双主题自检" label="查看 Cm* 薄壳与亮暗主题" prefix-icon="apps" is-link @click="goComponents" />
+          <wd-cell title="系统设置" label="主题切换与退出登录" prefix-icon="settings" is-link @click="goSettings" />
         </wd-cell-group>
+      </view>
+
+      <view v-if="userStore.isLoggedIn" class="mt-4 rounded-card bg-card p-4 shadow-card">
+        <text class="type-title block text-main">
+          附件上传示范（POST /system/common/file）
+        </text>
+        <text class="type-caption mb-3 mt-1 block text-secondary">
+          通过 CmUpload + core.upload 走三端 uni.uploadFile，自动携带令牌与租户头。
+        </text>
+        <cm-upload v-model="uploadedUrl" :uploader="handleUploadFile" :limit="1" />
+        <text v-if="uploadedUrl" class="type-caption mt-2 block break-all text-brand">
+          {{ uploadedUrl }}
+        </text>
       </view>
 
       <DemoTabBar current="profile" />

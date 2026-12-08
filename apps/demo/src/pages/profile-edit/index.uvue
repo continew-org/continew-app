@@ -1,0 +1,92 @@
+<script setup lang="ts">
+import { safeBack } from '@continew-app/core'
+import { onLoad } from '@dcloudio/uni-app'
+import { reactive, ref } from 'vue'
+import { admin } from '@/api/admin'
+import { feedback } from '@/api/feedback'
+import { useUserStore } from '@/stores/user'
+
+const userStore = useUserStore()
+const submitting = ref(false)
+
+const genderOptions: Array<{ label: string, value: 0 | 1 | 2 }> = [
+  { label: '未知', value: 0 },
+  { label: '男', value: 1 },
+  { label: '女', value: 2 },
+]
+
+const form = reactive<{ nickname: string, gender: 0 | 1 | 2 }>({
+  nickname: '',
+  gender: 0,
+})
+
+onLoad(() => {
+  const info = userStore.userInfo
+  if (info) {
+    form.nickname = info.nickname || ''
+    form.gender = info.gender ?? 0
+  }
+})
+
+async function onSave() {
+  if (submitting.value)
+    return
+  if (!form.nickname.trim()) {
+    feedback.error('昵称不能为空')
+    return
+  }
+
+  submitting.value = true
+  try {
+    await admin.userProfile.updateBasicInfo({
+      nickname: form.nickname.trim(),
+      gender: form.gender,
+    })
+    await userStore.fetchUserInfo()
+    feedback.success('资料已更新')
+    safeBack('/pages/profile/index')
+  }
+  catch {
+    // 错误提示由请求层统一处理
+  }
+  finally {
+    submitting.value = false
+  }
+}
+</script>
+
+<template>
+  <DemoTheme>
+    <view class="px-4 pb-8 pt-4">
+      <view class="rounded-card bg-card p-5 shadow-card">
+        <text class="type-label mb-2 block text-secondary">
+          昵称
+        </text>
+        <wd-input v-model="form.nickname" placeholder="请输入昵称" clearable />
+
+        <text class="type-label mb-2 mt-4 block text-secondary">
+          性别
+        </text>
+        <view class="flex flex-row">
+          <view
+            v-for="item in genderOptions"
+            :key="item.value"
+            class="mr-2 rounded-pill border border-solid px-4 py-1.5"
+            :class="form.gender === item.value ? 'border-cm-primary bg-brand-soft' : 'border-line bg-sunken'"
+            @click="form.gender = item.value"
+          >
+            <text class="type-caption" :class="form.gender === item.value ? 'text-brand' : 'text-secondary'">
+              {{ item.label }}
+            </text>
+          </view>
+        </view>
+
+        <view class="mt-6">
+          <wd-button block :loading="submitting" @click="onSave">
+            保存资料
+          </wd-button>
+        </view>
+      </view>
+    </view>
+  </DemoTheme>
+</template>

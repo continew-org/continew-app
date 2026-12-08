@@ -25,8 +25,8 @@ interface TabItem {
 }
 
 const tabs: TabItem[] = [
-  { key: 'home', text: '首页', icon: 'home', path: '/pages/home/index' },
-  { key: 'components', text: '组件', icon: 'apps', path: '/pages/components/index' },
+  { key: 'home', text: '工作台', icon: 'home', path: '/pages/home/index' },
+  { key: 'message', text: '消息', icon: 'message', path: '/pages/message/index' },
   { key: 'profile', text: '我的', icon: 'user', path: '/pages/profile/index' },
 ]
 
