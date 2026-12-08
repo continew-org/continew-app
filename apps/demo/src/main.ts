@@ -1,6 +1,6 @@
 import { createPinia } from 'pinia'
 import { createSSRApp } from 'vue'
-import App from './App.vue'
+import App from './App.uvue'
 import 'virtual:uno.css'
 import './styles/index.css'
 

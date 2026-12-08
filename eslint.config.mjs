@@ -40,7 +40,7 @@ export default continew(
     },
   },
   {
-    files: ['apps/demo/**/*.vue'],
+    files: ['apps/demo/**/*.vue', 'apps/demo/**/*.uvue'],
     rules: {
       // demo 应用页面允许演示性写法
       'no-alert': 'off',

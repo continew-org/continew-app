@@ -28,8 +28,8 @@ function onAbout() {
       <view class="relative overflow-hidden rounded-card bg-brand p-6 shadow-brand">
         <!-- 品牌底上的装饰与头像圆用 *-on-brand：亮色下是白、暗色下是深色，两个主题都成立 -->
         <view class="absolute -right-8 -top-10 h-28 w-28 rounded-full bg-on-brand opacity-10" />
-        <view class="relative flex items-center">
-          <view class="h-14 w-14 flex shrink-0 items-center justify-center rounded-full bg-on-brand">
+        <view class="relative flex flex-row items-center">
+          <view class="h-14 w-14 flex flex-row shrink-0 items-center justify-center rounded-full bg-on-brand">
             <text class="type-page-title text-brand">
               {{ avatarText }}
             </text>
@@ -52,6 +52,8 @@ function onAbout() {
           <wd-cell title="关于" label="OpenContiNew 社区" prefix-icon="info-circle" is-link @click="onAbout" />
         </wd-cell-group>
       </view>
+
+      <DemoTabBar current="profile" />
     </view>
   </DemoTheme>
 </template>

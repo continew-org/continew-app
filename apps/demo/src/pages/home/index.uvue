@@ -28,20 +28,20 @@ function goLogin() {
           <text class="type-body mt-2 block text-on-brand opacity-80">
             面向 vibe coding 的多端工程底座，工程治理与 AI 协作是差异化所在
           </text>
-          <view class="mt-4 flex">
-            <view class="rounded-pill border border-on-brand px-3 py-0.5">
+          <view class="mt-4 flex flex-row">
+            <view class="rounded-pill border border-on-brand border-solid px-3 py-0.5">
               <text class="type-caption text-on-brand opacity-90">
-                uni-app
+                uni-app x
               </text>
             </view>
-            <view class="ml-2 rounded-pill border border-on-brand px-3 py-0.5">
+            <view class="ml-2 rounded-pill border border-on-brand border-solid px-3 py-0.5">
               <text class="type-caption text-on-brand opacity-90">
-                Vue 3
+                Vapor
               </text>
             </view>
-            <view class="ml-2 rounded-pill border border-on-brand px-3 py-0.5">
+            <view class="ml-2 rounded-pill border border-on-brand border-solid px-3 py-0.5">
               <text class="type-caption text-on-brand opacity-90">
-                三端一套代码
+                多端一套代码
               </text>
             </view>
           </view>
@@ -65,7 +65,7 @@ function goLogin() {
       <view class="overflow-hidden rounded-card bg-card shadow-card">
         <wd-cell-group border>
           <wd-cell title="Tailwind 语法" label="AI 语料最丰富的原子类" prefix-icon="code" />
-          <wd-cell title="wot-* 令牌" label="与组件库变量同源" prefix-icon="bg-colors" />
+          <wd-cell title="Wot UI X 主题" label="defineTheme + useGlobalConfig" prefix-icon="bg-colors" />
           <wd-cell title="Cm* 薄壳" label="CmPage / CmEmpty 等" prefix-icon="module-fill" />
         </wd-cell-group>
       </view>

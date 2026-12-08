@@ -73,7 +73,7 @@ function onWechatLogin() {
   <DemoTheme>
     <view class="flex min-h-full flex-col px-6 pb-16 pt-20">
       <view class="flex flex-col items-center">
-        <view class="h-16 w-16 flex items-center justify-center rounded-card bg-brand shadow-brand">
+        <view class="h-16 w-16 flex flex-row items-center justify-center rounded-card bg-brand shadow-brand">
           <text class="type-display text-on-brand">
             C
           </text>
@@ -99,7 +99,7 @@ function onWechatLogin() {
       </view>
 
       <!-- #ifdef MP-WEIXIN -->
-      <view class="mt-8 flex items-center">
+      <view class="mt-8 flex flex-row items-center">
         <view class="h-px flex-1 bg-divider" />
         <text class="type-caption mx-3 text-placeholder">
           其他登录方式
@@ -107,7 +107,7 @@ function onWechatLogin() {
         <view class="h-px flex-1 bg-divider" />
       </view>
       <view class="mt-4">
-        <wd-button block plain @click="onWechatLogin">
+        <wd-button block variant="plain" @click="onWechatLogin">
           微信一键登录
         </wd-button>
       </view>

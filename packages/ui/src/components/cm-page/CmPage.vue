@@ -27,8 +27,8 @@ const emit = defineEmits<{
 <template>
   <view class="cm-page min-h-full">
     <!-- 加载态 -->
-    <view v-if="loading" class="flex items-center justify-center py-24">
-      <wd-loading size="40rpx" />
+    <view v-if="loading" class="flex flex-row items-center justify-center py-24">
+      <wd-loading size="20px" />
     </view>
 
     <!-- 错误态 -->
@@ -36,9 +36,11 @@ const emit = defineEmits<{
       <text class="text-sm text-secondary">
         {{ error }}
       </text>
-      <wd-button class="mt-6" size="small" plain @click="emit('retry')">
-        重试
-      </wd-button>
+      <view class="mt-6">
+        <wd-button size="small" variant="plain" @click="emit('retry')">
+          重试
+        </wd-button>
+      </view>
     </view>
 
     <!-- 空态 -->

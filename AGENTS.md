@@ -27,9 +27,9 @@ ContiNew App 是 OpenContiNew 社区的多端工程脚手架，目标平台 **Ap
 
 以下决策已经过充分调研，改动需先开 Issue 讨论：
 
-- **经典 uni-app（Vue 3），不选 uni-app x**：wot-design-uni / uv-ui / TDesign 均不支持 uni-app x，其组件生态远未成熟；且 uts 是 AI 训练语料极少的新语言，与「AI 协作友好」目标冲突。经典 uni-app 的微信小程序 / H5 端持续维护，App 端（webview 渲染）对 CRUD 类应用性能足够。
+- **uni-app x Vapor 模式 + `@wot-ui/x`**：页面入口与应用入口使用 `.uvue`（`App.uvue`、`pages/**/*.uvue`），组件库及内部普通组件保留 `.vue`。`manifest.config.ts` 启用 `"uni-app-x": { "vapor": true, "styleIsolationVersion": "2", "vapor-default-script-lang": "ts" }`（工程基线面向 HBuilder V / HBuilderX 5.31+）。
 - **Vite 锁死 5.2.8，不追新**：`@dcloudio/vite-plugin-uni` 的 peerDependencies 明确锁死 `vite: 5.2.8`，升 Vite 6/7 会导致 uni-app 编译失败（编译器深度依赖 Vite 5 内部 API）。等官方支持后再升，catalog 改一行即可。
-- **wot-design-uni，不选 TDesign / Sard Uniapp**：TDesign 没有 uni-app 三端方案（`tdesign-miniprogram` 仅微信小程序，`tdesign-mobile-vue` 无法编译到小程序）；Sard 在实战中被验证 AI 调用体验差（大量 `:deep()` 穿透）。wot-design-uni 是目前 uni-app 三端唯一现实选择；`Cm*` 薄壳层是其可替换性的保险。
+- **`@wot-ui/x`（Wot UI X），不选 TDesign / Sard Uniapp**：`Cm*` 薄壳层基于 `@wot-ui/x`（以 npm + `pages.json` `easycom.custom` 引入，全局仅保留一套 `wd-*` 来源）。注意 X 版组件 API 差异：按钮变体使用 `variant="plain"`（非 `plain`），表单项左侧标题使用 `title`（非 `label`），`wd-tabbar` 通过 `@change` 接收 `{ value }`，图标清单以 `@wot-ui/x/components/wd-icon/icons.generated.ts` 为准；组件根节点外观优先走 `custom-class` / `custom-style`。
 - **UnoCSS 组合 presetUni + presetRemToPx + presetWot**：`presetUni`（内置 wind3）提供 Tailwind 兼容语法（AI 训练语料最丰富），`presetRemToPx` 把 wind 工具类的 rem 转成固定 px（避免 uni-h5 根字号缩放失真），`presetWot` 提供 `wot-*` 设计令牌（与组件库对齐）。单位策略：统一固定 px（`px-4` = 16px），不用 rem/rpx。详见 `apps/demo/uno.config.ts` 头注释。
 - **本期只做 App / 微信小程序 / H5 三端，桌面端未启动**：README 将桌面端（Tauri）列为规划方向，但当前代码库不含任何桌面端支持。**本期一律按三端处理，不写 Tauri 适配代码、不为桌面端加条件编译**；真启动时先开 Issue 讨论。
 - **小程序特殊类名转义未专门保障**：已移除 `presetApplet`，`w-1/2`（含 `/`）、`[&>view]:xxx`（任意选择器）、`dark:` 等含特殊字符的类名在小程序端可能因转义失效。当前未用到故未触发；**遇到时优先考虑用等价的普通类名重写**（如 `w-1/2` → `w-50%` 不支持则改固定 px），不要轻易重新引入 presetApplet。
@@ -54,12 +54,12 @@ tools/                     # 工程化工具（review-lint 红线扫描器）
 | 包 | 职责 | 关键约定 |
 |:---|:-----|:-----|
 | `@continew-app/core` | 请求层 / 会话管理 / 组合式函数 | 无 UI 依赖，可在任何 uni-app 项目中使用 |
-| `@continew-app/ui` | Cm* 薄壳组件 | 只封装 wot-design-uni，不依赖 core，不引入第二家组件库 |
+| `@continew-app/ui` | Cm* 薄壳组件 | 只封装 `@wot-ui/x`，不依赖 core，不引入第二家组件库；内部组件保留 `.vue` |
 | `@continew-app/server` | 独立演示后端 | 不依赖 ContiNew Admin，独立发展；与 core 共享返回体形状 |
 | `@continew-app/eslint-config` | 统一 ESLint 配置 | 唯一事实源，内置红线规则（no-restricted-*），各包不单独维护 .eslintrc |
 | `@continew-app/demo` | 演示应用 | **AI 的唯一规范载体**：新增页面/组件照它的结构写 |
 
-> **为什么 demo 是唯一规范载体，而不是 SKILL.md**：demo 被 lint / redline / typecheck / build 四道门禁跑着，写错了 CI 当场红；SKILL.md 里写错了没有任何东西会告诉你——半年后它就开始教 AI 过时的写法。脚手架维护者只有一个人，多一份文档化规范就多一份漂移面。因此本项目**不内置 `.agents/skills`**：红线拦错误写法，demo 展示正确写法，两者配合即闭环。新增页面照 `apps/demo` 的结构写（建 `.vue` → 注册 `pages.json` → `useList` + `CmPage` 三态 → `api/` 建模块）。
+> **为什么 demo 是唯一规范载体，而不是 SKILL.md**：demo 被 lint / redline / typecheck / build 四道门禁跑着，写错了 CI 当场红；SKILL.md 里写错了没有任何东西会告诉你——半年后它就开始教 AI 过时的写法。脚手架维护者只有一个人，多一份文档化规范就多一份漂移面。因此本项目**不内置 `.agents/skills`**：红线拦错误写法，demo 展示正确写法，两者配合即闭环。新增页面照 `apps/demo` 的结构写（建 `.uvue` → 注册 `pages.json` → `useList` + `CmPage` 三态 → `api/` 建模块）。
 
 ### 关键机制
 
@@ -73,8 +73,9 @@ tools/                     # 工程化工具（review-lint 红线扫描器）
   - **值**在 `apps/demo/src/styles/tokens.css`：原始层（`--cm-brand-1..10` 品牌色阶）+ 语义层（`--cm-primary` / `--cm-bg-card` / `--cm-elevation-*` 等）。中性色**不自建色阶**，直接指向 wot 语义变量（`--wot-filled-*` / `--wot-text-*` / `--wot-border-*`），白拿它的暗色翻转。
   - **名**在 `apps/demo/uno.config.ts`：语义类短名（`bg-card` / `text-main` / `type-title` / `shadow-card`）。**新增 token 前必须先用 `createGenerator` 验证目标类能生成 CSS**（写错不报错、不告警、构建全绿，但生成零 CSS，样式静默失效）。
   - **主题**只改「语义层 → 原始层」的映射（`.wot-theme-dark` 块）。加一个主题 = 加一张映射表，业务与配置一行都不用动。
-- **双主题（默认亮色）**：`useTheme()` 提供 light / dark / **auto 三态**（默认跟随系统，用户手动切过才固化并持久化）；主题由页面根组件 `<DemoTheme>` 挂载（`wd-config-provider` + `min-h-screen bg-page`）。
-  - **为什么不放 App.vue**：小程序端每个页面是独立 Page，App.vue 的模板不会渲染进页面，包在那里只有 H5 生效——三端里只有一端生效的 bug 最难发现。
+- **双主题（默认亮色）**：`useTheme()` 提供 light / dark / **auto 三态**（默认跟随系统，用户手动切过才固化并持久化）；主题由页面根组件 `<DemoTheme>` 挂载 `wd-config-provider`（传入 `:theme`、`:theme-config="brandTheme"`），内部的 `<DemoThemeSurface>` 通过 `useGlobalConfig().tokens` 读取解析后的具体颜色并挂载 `providePagePortal()` + `<wd-portal-host />` 宿主节点与 `.wot-theme-dark` 业务表面类。
+  - **为什么不放 App.uvue**：小程序端每个页面是独立 Page，App.uvue 的模板不会渲染进页面，包在那里只有 Web 生效——三端里只有一端生效的 bug 最难发现。
+  - **Wot UI X 主题键约束**：`defineTheme()` 与 `themeVars` 只接受具体 CSS 字符串（禁止 `var(...)` 与 Sass `$变量`）。
   - 业务代码**只引用语义类**，中性色一律用 `bg-card` / `bg-page` / `bg-sunken` / `bg-divider` / `border-line`；品牌底上的前景用 `*-on-brand`。**出现 `bg-white` 即等于宣布双主题失败**（红线 12 拦截）。
 
 ## 构建与运行命令
@@ -139,7 +140,7 @@ pnpm verify:quick
 | 2 | **不裸调 `uni.navigateBack`**：一律走 `safeBack()` 兜底 | ESLint `no-restricted-properties` |
 | 3 | **不裸调 `uni.showModal` 做删除确认**：一律走 `confirmDelete()` | ESLint `no-restricted-properties` |
 | 4 | **列表页必须有加载 / 错误 / 空三态**：用 `useList()` + `<CmPage>`，不手写 | 暂无机器拦截，AI 主动遵守 |
-| 5 | **不引入第二家 UI 组件库**：只用 wot-design-uni + Cm* 薄壳 | review-lint 扫描 |
+| 5 | **不引入第二家 UI 组件库**：只用 `@wot-ui/x` + Cm* 薄壳（全应用仅一套 `wd-*` easycom 来源） | review-lint 扫描 |
 | 6 | **不写 `:deep()` 穿透 wd-* 内部样式**：确有需要时提 Issue 到组件库或扩展 Cm*；确需自定义样式时放 `apps/demo/src/styles/*.css` 作全局 CSS 引入，不在 SFC 里开 style 块 | ESLint `vue/no-restricted-block`（禁 style 块，`:deep()` 无处可写）|
 | 7 | **不手写大量 scoped SCSS**：优先原子类（Tailwind 语法）；语义色用 `uno.config.ts` 里的 shortcut 短名（`text-main` / `bg-primary`），**不手拼 `wot-*` 令牌类名**（拼错会生成零 CSS，静默失效） | ESLint `vue/no-restricted-block`（禁 style 块）+ `vue/max-lines-per-block`（限行数） |
 | 8 | **不在组件内写业务计算**：纯计算抽到 core 的组合式函数或独立工具 | ESLint `vue/max-lines-per-block`（script ≤300 行） |
@@ -150,7 +151,7 @@ pnpm verify:quick
 
 ## 常见任务
 
-- **新增一个演示页面**：在 `apps/demo/src/pages/<name>/index.vue` 创建，注册到 `pages.json`，使用 `<CmPage>` 组织三态；如涉及新 API，先在 `apps/demo/src/api/` 建立对应模块。
+- **新增一个演示页面**：在 `apps/demo/src/pages/<name>/index.uvue` 创建，注册到 `pages.json`，使用 `<DemoTheme>` + `<CmPage>` 组织三态；如涉及新 API，先在 `apps/demo/src/api/` 建立对应模块。
 - **新增一个 Cm* 组件**：在 `packages/ui/src/components/cm-<name>/Cm<Name>.vue` 创建，导出到 `packages/ui/src/index.ts`；只包装 `wd-*`，不依赖 core，不引入其他组件库。
 - **新增一个组合式函数**：在 `packages/core/src/composables/use-<name>.ts` 创建，导出到 `packages/core/src/index.ts`；保持无 UI 依赖。
 - **新增一个后端接口**：在 `packages/server/src/routes/` 建立路由文件，挂载到 `src/app.ts`；入参走 Zod 校验，错误返回统一 `apiError(code, message, details?)` 形状。
@@ -163,12 +164,12 @@ pnpm verify:quick
 - **pinia 3 devtools alias stub**：pinia 3 静态 import `@vue/devtools-api`（完整实现由浏览器 Vue DevTools 扩展运行时注入），在 uni-app 三端构建中 alias 到 `apps/demo/src/stubs/devtools.ts` 空实现。**不能改用 `build.rollupOptions.external`**（产物会残留裸 import，浏览器无 importmap 会直接报错）。
 - **小程序 PATCH 降级**：微信小程序 `uni.request` 不支持 PATCH 方法，请求层自动降级为 `POST + X-HTTP-Method-Override: PATCH`（业界通行做法），业务代码无感知。
 - **UnoCSS 语义色 shortcut（勿删）**：presetWot 配 `prefix: 'wot'` 后，令牌类名 = 规则前缀 + 完整色键（主色文本是 `text-wot-text-main`、主色背景是 `bg-wot-primary`）。这个名字无法凭直觉猜中，写错（如 `text-color-main` / `bg-primary`）**不报错、不告警、构建全绿，但生成零 CSS，样式静默失效**——lint / typecheck / build 全都发现不了。故在 `apps/demo/uno.config.ts` 的 `shortcuts` 中收敛为短名（`text-main` / `text-secondary` / `bg-primary` 等）；**新增语义色前，先用 unocss `createGenerator` 验证目标类确实能生成 CSS，再补进 shortcuts**。
-- **wot v2 图标名与 cell 图标 prop（同类静默坑）**：图标名以 `@wot-ui/ui/components/wd-icon/iconfont.scss` 的类清单为准——v2 砍掉了 `lock-on` / `magic` / `palette` / `view-module` / `warning` / `setting` 等 v1 名，写错**不报错、只是渲染空白**；`wd-cell` 的图标 prop 在 v2 改名 `prefix-icon`（v1 的 `icon=` 被静默忽略）。cell / tabbar 等组件密度（内边距、字号、高度）统一在 `use-theme.ts` 的 `themeVars` 调，不要在页面里写样式覆盖。
-- **H5 端 `tabBar.custom` 不生效**：uni-app 的自定义 tabbar 仅微信小程序支持，H5 / App 端原生 tabbar 照常渲染（白底、无图标、pages.json 静态色），会压在 `wd-tabbar` 上——`pages.json` 已设 `height: "0"`、`DemoTabBar` 挂载时 `uni.hideTabBar()`，两重保险**勿删**；原生导航栏颜色由 `DemoTheme` 随应用内主题同步（`theme.json` 的 darkmode 只跟随系统，不跟手动切换）。
-- **wot 暗色的四个坑（改主题前必读）**：
-  1. 暗色下 `--wot-filled-oppo`（卡片）是 `base-black #000000`，而页面底 `--wot-filled-bottom` 是 `coolgrey-10 #1D1F29`——**卡片比背景更黑**，亮色「卡片比底更浅」的层次方向整个反掉，会渲染出一片黑洞。`tokens.css` 已在 `.wot-theme-dark` 覆盖 `--cm-bg-card: var(--wot-coolgrey-9)`，**勿删该覆盖**。同理凹陷色改叠加黑、边框改白色低透明（否则与同为 coolgrey-9 的卡片糊在一起）。注意 `wd-card` / `wd-tabbar` / `wd-dialog` 等 12+ 组件内部直接吃 `--wot-filled-oppo`，仅改 `--cm-bg-card` 救不了它们——`use-theme.ts` 的 themeVars 已在暗色注入 `filledOppo: var(--cm-bg-card)` 整体对齐，**勿删**。
-  2. 组件库靠 `wd-config-provider` 的 `theme`（`light`/`dark`）挂 `.wot-theme-dark` class 生效，其 `index.scss` 自带两套语义变量。**主题必须包在页面根**（`DemoTheme`），不能放 App.vue——小程序端页面是独立 Page，App.vue 模板不渲染进页面。
-  3. `themeVars` 键名是 camelCase（`primary1`…`primary10`），内部 `kebabCase` 后转成 `--wot-primary-1..10`。暗色下整条色阶须**反转**映射（`primary-N ← brand-(11-N)`），与 wot 自带 dark.scss 同策略；主色同时提亮一档（暗底上 #165DFF 明度不足）。
-  4. **CSS 自定义属性按「替换完成后的计算值」继承**：指向 wot 变量的语义 token（如 `--cm-bg-page: var(--wot-filled-bottom)`）若只在亮色块声明，var() 会在亮色作用域就替换冻结，暗色翻转 wot 变量也救不回——**凡引用 `var(--wot-*)` 的 `--cm-*` 必须在 `.wot-theme-dark` 重新声明**，review-lint 已机器拦截。
+- **Wot UI X 图标名、组件 API 与样式隔离（同类静默坑）**：图标名以 `@wot-ui/x/components/wd-icon/icons.generated.ts` 的清单为准（如空状态用 `empty`，`inbox` 已不存在），写错**不报错、只是渲染空白**；`wd-button` 镂空变体使用 `variant="plain"`（无 `plain`）；`wd-form-item` 左侧标签使用 `title`（`label` 为标题下方描述）；`wd-tabbar` 通过 `@change` 接收切换事件。组件密度（内边距、字号、高度）统一在 `use-theme.ts` 的 `defineTheme()` 调整；组件根节点外部类通过 `custom-class` 传入。
+- **H5 / Web 端 `tabBar.custom` 不生效**：uni-app 的自定义 tabbar 仅微信小程序支持，Web / H5 / App 端原生 tabbar 照常渲染（白底、无图标、pages.json 静态色），会压在 `wd-tabbar` 上——`pages.json` 已设 `height: "0"`、`DemoTabBar` 挂载时 `uni.hideTabBar()`，两重保险**勿删**；原生导航栏颜色由 `DemoThemeSurface` 通过 `useGlobalConfig().tokens` 随应用内主题同步（`theme.json` 的 darkmode 只跟随系统，不跟手动切换）。
+- **Wot UI X 暗色的四个坑（改主题前必读）**：
+  1. 暗色下组件库默认 `filledOppo`（卡片）是 `base-black #000000`，而页面底 `filledBottom` 是 `coolgrey-10 #1D1F29`——**卡片比背景更黑**，亮色「卡片比底更浅」的层次方向整个反掉。`use-theme.ts` 的 `defineTheme()` 与 `tokens.css` 的 `.wot-theme-dark` 均将卡片对齐为 `coolgrey-9 #272b3b`，**勿删该覆盖**。
+  2. `@wot-ui/x` 的 `wd-config-provider` 通过 `provideGlobalConfig` 发布组件变量，不再自动在根节点挂 `.wot-theme-dark` class；`DemoThemeSurface` 必须在 Provider 内部通过 `useGlobalConfig()` 读取 `tokens` 并同步挂载 `.wot-theme-dark` 供业务容器与 UnoCSS 变量使用。
+  3. 暗色下主色阶须**反转**映射（`primary1` ← `#000d4d` … `primary6` ← `#4080ff`），且 `defineTheme()` / `themeVars` 中只允许具体 CSS 字符串，不可写 `var(...)`。
+  4. **CSS 自定义属性按「替换完成后的计算值」继承**：`tokens.css` 中凡引用 `var(--wot-*)` 的 `--cm-*` 必须在 `.wot-theme-dark` 重新声明，review-lint 已机器拦截。
 - **UnoCSS 单位策略**：统一用固定 px（`px-4` = 16px），不用 rem/rpx。`presetRemToPx` 把 wind 工具类的 rem 转成 px，避免 uni-h5 根字号缩放（`width/23.4375`）导致布局失真。三端一致，不随屏幕宽度缩放。
 - **`src/manifest.json` 是生成产物，改配置须动 `apps/demo/manifest.config.ts`**：它由 unh 的 `autoGenerate.manifest` 在 dev/build 时前置生成（已 gitignore）。**直接改 `src/manifest.json` 会在下次构建被无声覆盖，且改动不进版本库**——这是 uni-app 生态最常踩的坑（manifest.json 本是著名配置文件）。appid 走 `apps/demo/.env`（`VITE_UNI_APPID`/`VITE_WX_APPID`）。不能改用 vite 插件路线：`@uni-helper/vite-plugin-uni-manifest` 注册为 vite 插件时生成时机晚于 uni 读取 manifest.json，但**该包必须保留**（unh 通过 `isPackageExists` 检测它来启用生成）。
