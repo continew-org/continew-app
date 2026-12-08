@@ -122,10 +122,15 @@ function readDerNode(bytes: Uint8Array, offset: number): DerNode {
   }
 }
 
+const BIGINT_ZERO = BigInt(0)
+const BIGINT_ONE = BigInt(1)
+const BIGINT_EIGHT = BigInt(8)
+const BIGINT_BYTE_MASK = BigInt(0xFF)
+
 function bytesToBigInt(bytes: Uint8Array): bigint {
-  let result = 0n
+  let result = BIGINT_ZERO
   for (let i = 0; i < bytes.length; i++) {
-    result = (result << 8n) | BigInt(bytes[i]!)
+    result = (result << BIGINT_EIGHT) | BigInt(bytes[i]!)
   }
   return result
 }
@@ -134,21 +139,21 @@ function bigIntToFixedBytes(value: bigint, length: number): Uint8Array {
   const out = new Uint8Array(length)
   let remaining = value
   for (let i = length - 1; i >= 0; i--) {
-    out[i] = Number(remaining & 0xFFn)
-    remaining >>= 8n
+    out[i] = Number(remaining & BIGINT_BYTE_MASK)
+    remaining >>= BIGINT_EIGHT
   }
   return out
 }
 
 function modPow(base: bigint, exponent: bigint, modulus: bigint): bigint {
-  let result = 1n
+  let result = BIGINT_ONE
   let curBase = base % modulus
   let exp = exponent
-  while (exp > 0n) {
-    if ((exp & 1n) === 1n) {
+  while (exp > BIGINT_ZERO) {
+    if ((exp & BIGINT_ONE) === BIGINT_ONE) {
       result = (result * curBase) % modulus
     }
-    exp >>= 1n
+    exp >>= BIGINT_ONE
     curBase = (curBase * curBase) % modulus
   }
   return result
@@ -197,7 +202,7 @@ function parseRsaPublicKey(der: Uint8Array): { n: bigint, e: bigint, byteLength:
 
   const n = bytesToBigInt(nBytes)
   const e = bytesToBigInt(exponentNode.value)
-  if (n <= 0n || e <= 0n) {
+  if (n <= BIGINT_ZERO || e <= BIGINT_ZERO) {
     throw new Error('RSA 公钥模数或指数无效')
   }
 
