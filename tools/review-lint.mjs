@@ -4,8 +4,8 @@
  *
  * 扫描 ESLint 无法覆盖的工程红线：
  * - package.json 依赖版本是否写死（应统一用 catalog:）
- * - 是否引入第二家 UI 组件库（只用 wot-design-uni）
- * - .vue 文件 <style scoped> 行数是否超阈值（优先原子类）
+ * - 是否引入第二家 UI 组件库（只用 @wot-ui/x）
+ * - .vue / .uvue 文件 <style scoped> 行数是否超阈值（优先原子类）
  * - 是否在页面/组件中裸调 uni.request（应走 @continew-app/core）
  * - 是否写了硬编码中性色 / 色值（双主题下不会翻转，必须走语义类）
  * - tokens.css 中引用 wot 变量的语义 token 是否在暗色块重新声明（自定义属性按替换后的
@@ -37,7 +37,7 @@ function getSourceFiles() {
   if (DIFF_MODE) {
     try {
       const out = execSync('git diff --cached --name-only --diff-filter=ACM', { cwd: ROOT, encoding: 'utf8' }) // NOSONAR: 本地 pre-commit 脚本，git 跨平台无固定绝对路径，信任开发者 PATH
-      return out.split('\n').filter(f => /\.(vue|ts|json)$/.test(f) && !f.includes('node_modules'))
+      return out.split('\n').filter(f => /\.(u?vue|ts|json)$/.test(f) && !f.includes('node_modules'))
     }
     catch {
       return []
@@ -51,7 +51,7 @@ function getSourceFiles() {
       const full = join(dir, entry)
       if (statSync(full).isDirectory())
         walk(full)
-      else if (/\.(vue|ts|json)$/.test(entry))
+      else if (/\.(u?vue|ts|json)$/.test(entry))
         files.push(full)
     }
   }
@@ -88,7 +88,7 @@ function scanVueFile(file) {
   const bannedLibs = ['@nutui', 'uview-plus', 'uv-ui', 'sard-uniapp', 'tdesign-miniprogram', 'vant-weapp']
   for (const lib of bannedLibs) {
     if (content.includes(lib)) {
-      report('error', rel, 0, `引入第二家 UI 组件库 "${lib}"，本项目只用 wot-design-uni + Cm* 薄壳`)
+      report('error', rel, 0, `引入第二家 UI 组件库 "${lib}"，本项目只用 @wot-ui/x + Cm* 薄壳`)
     }
   }
 
@@ -160,7 +160,7 @@ function main() {
     const full = file.startsWith(ROOT) ? file : join(ROOT, file)
     if (file.endsWith('package.json'))
       scanPackageJson(full)
-    else if (file.endsWith('.vue'))
+    else if (file.endsWith('.vue') || file.endsWith('.uvue'))
       scanVueFile(full)
   }
 

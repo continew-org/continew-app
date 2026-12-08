@@ -40,6 +40,13 @@ import { defineConfig } from 'unocss'
  * 用法：`class="type-title text-main"`——颜色需另配，type-* 只管字号字重行高（有色背景上写 text-white）。
  */
 export default defineConfig({
+  content: {
+    pipeline: {
+      include: [
+        /\.(uvue|vue|svelte|[jt]sx|vine.ts|mdx?|astro|elm|php|phtml|marko|html)($|\?)/,
+      ],
+    },
+  },
   theme: {
     fontFamily: {
       sans: 'Inter, -apple-system, BlinkMacSystemFont, "PingFang SC", "Noto Sans SC", "Microsoft YaHei", sans-serif',

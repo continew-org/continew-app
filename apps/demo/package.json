@@ -14,7 +14,7 @@
     "build:h5": "unh build h5",
     "build:mp-weixin": "unh build mp-weixin",
     "build:app": "unh build app",
-    "typecheck": "vue-tsc --noEmit"
+    "typecheck": "vue-tsc --noEmit && tsc -p tsconfig.node.json --noEmit"
   },
   "dependencies": {
     "@continew-app/core": "workspace:*",
@@ -34,7 +34,7 @@
     "@dcloudio/uni-mp-weixin": "catalog:",
     "@dcloudio/uni-mp-xhs": "catalog:",
     "@dcloudio/uni-quickapp-webview": "catalog:",
-    "@wot-ui/ui": "catalog:",
+    "@wot-ui/x": "catalog:",
     "pinia": "catalog:",
     "vue": "catalog:",
     "vue-i18n": "catalog:",
@@ -48,7 +48,9 @@
     "@dcloudio/uni-automator": "catalog:",
     "@dcloudio/uni-cli-shared": "catalog:",
     "@dcloudio/uni-stacktracey": "catalog:",
+    "@dcloudio/uni-uts-v1": "catalog:",
     "@dcloudio/vite-plugin-uni": "catalog:",
+    "@types/node": "catalog:",
     "@uni-helper/plugin-uni": "catalog:",
     "@uni-helper/unh": "catalog:",
     "@uni-helper/uni-types": "catalog:",

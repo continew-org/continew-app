@@ -57,7 +57,7 @@ onLoad(() => {
             {{ item.summary }}
           </text>
           <view class="mt-5 h-px bg-divider" />
-          <view class="mt-4 flex items-center justify-between">
+          <view class="mt-4 flex flex-row items-center justify-between">
             <text class="type-caption text-placeholder">
               条目 ID
             </text>
@@ -65,7 +65,7 @@ onLoad(() => {
               #{{ item.id }}
             </text>
           </view>
-          <view class="mt-2 flex items-center justify-between">
+          <view class="mt-2 flex flex-row items-center justify-between">
             <text class="type-caption text-placeholder">
               数据来源
             </text>
@@ -75,8 +75,8 @@ onLoad(() => {
           </view>
         </view>
 
-        <view class="mt-6 flex justify-center">
-          <wd-button block plain @click="onBack">
+        <view class="mt-6 flex flex-row justify-center">
+          <wd-button block variant="plain" @click="onBack">
             返回列表（safeBack 演示）
           </wd-button>
         </view>

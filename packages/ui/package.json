@@ -3,7 +3,7 @@
   "version": "0.1.0",
   "private": true,
   "type": "module",
-  "description": "ContiNew App Cm* 薄壳组件（基于 wot-design-uni）",
+  "description": "ContiNew App Cm* 薄壳组件（基于 @wot-ui/x）",
   "license": "Apache-2.0",
   "files": [
     "src"
@@ -12,7 +12,7 @@
     "typecheck": "vue-tsc --noEmit"
   },
   "dependencies": {
-    "@wot-ui/ui": "catalog:",
+    "@wot-ui/x": "catalog:",
     "vue": "catalog:"
   },
   "devDependencies": {

@@ -18,11 +18,12 @@ export default defineConfig({
     },
   },
   optimizeDeps: {
-    exclude: ['@wot-ui/ui'],
+    exclude: ['@wot-ui/x'],
   },
   plugins: [
     // 须在 Uni() 之前
     Components({
+      include: [/\.uvue($|\?)/, /\.vue($|\?)/],
       resolvers: [WotResolver(), CmResolver()],
       dts: 'src/components.d.ts',
       dirs: ['src/components'],

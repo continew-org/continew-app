@@ -20,8 +20,8 @@ function onLogout() {
   <DemoTheme>
     <view class="px-4 pb-8 pt-4">
       <view class="rounded-card bg-card p-5 shadow-card">
-        <view class="flex items-center">
-          <view class="h-12 w-12 flex shrink-0 items-center justify-center rounded-full bg-brand">
+        <view class="flex flex-row items-center">
+          <view class="h-12 w-12 flex flex-row shrink-0 items-center justify-center rounded-full bg-brand">
             <text class="type-title text-on-brand">
               {{ avatarText }}
             </text>
@@ -45,7 +45,7 @@ function onLogout() {
       </view>
 
       <view class="mt-6">
-        <wd-button block type="danger" plain @click="onLogout">
+        <wd-button block type="danger" variant="plain" @click="onLogout">
           退出登录
         </wd-button>
       </view>

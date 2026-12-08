@@ -1,8 +1,8 @@
 <script setup lang="ts">
-import type { FormInstance } from '@wot-ui/ui/components/wd-form/types'
+import type { FormInstance } from '@wot-ui/x/components/wd-form/types'
 import { pickRouteParam, safeBack } from '@continew-app/core'
 import { onLoad } from '@dcloudio/uni-app'
-import { zodAdapter } from '@wot-ui/ui'
+import { zodAdapter } from '@wot-ui/x/components/wd-form'
 import { computed, reactive, ref } from 'vue'
 import { z } from 'zod/v4'
 import { createDemoItem, fetchDemoItem, markListDirty, updateDemoItem } from '@/api/demo'
@@ -92,15 +92,13 @@ async function onSubmit() {
     <view class="px-4 pb-8 pt-4">
       <cm-page :loading="loading" :error="loadError" :empty="false" @retry="onRetry">
         <view class="overflow-hidden rounded-card bg-card shadow-card">
-          <wd-form ref="formRef" :model="model" :schema="schema">
-            <wd-cell-group border>
-              <wd-form-item label="标题" prop="title" required>
-                <wd-input v-model="model.title" placeholder="请输入标题" clearable />
-              </wd-form-item>
-              <wd-form-item label="摘要" prop="summary">
-                <wd-textarea v-model="model.summary" placeholder="请输入摘要（选填）" clearable />
-              </wd-form-item>
-            </wd-cell-group>
+          <wd-form ref="formRef" :model="model" :schema="schema" border>
+            <wd-form-item title="标题" prop="title" required>
+              <wd-input v-model="model.title" placeholder="请输入标题" clearable compact />
+            </wd-form-item>
+            <wd-form-item title="摘要" prop="summary">
+              <wd-textarea v-model="model.summary" placeholder="请输入摘要（选填）" clearable compact />
+            </wd-form-item>
           </wd-form>
         </view>
 
