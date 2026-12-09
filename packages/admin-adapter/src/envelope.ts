@@ -101,5 +101,5 @@ export function isTenantIndependentAuthRequest(ctx: Pick<HeaderContext, 'path' |
     return false
   }
   const body = ctx.body as { authType?: string } | undefined
-  return !body || body.authType !== 'SOCIAL'
+  return body?.authType !== 'SOCIAL'
 }

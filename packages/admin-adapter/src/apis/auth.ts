@@ -26,12 +26,13 @@ export interface LoginExtraOptions {
   silent?: boolean
 }
 
+function buildTenantHeader(tenantCode?: string): Record<string, string> | undefined {
+  const trimmed = tenantCode?.trim()
+  return trimmed ? { 'X-Tenant-Code': trimmed } : undefined
+}
+
 export function createAuthApi(client: AdminHttpClient, options: AuthApiOptions) {
   const { clientId, rsaPublicKey, getRefreshToken: readRefreshToken = getRefreshToken } = options
-
-  function buildTenantHeader(tenantCode?: string): Record<string, string> | undefined {
-    return tenantCode?.trim() ? { 'X-Tenant-Code': tenantCode.trim() } : undefined
-  }
 
   /** 账号密码登录（自动使用 RSA 公钥加密密码并附带 clientId 与 authType） */
   function loginByAccount(

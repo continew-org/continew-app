@@ -1,6 +1,9 @@
 import type { Ref } from 'vue'
 import { onMounted, ref } from 'vue'
 
+/** 字典值输入类型（兼容后端数字/字符串混用及空值） */
+export type DictValue = string | number | undefined | null
+
 /** 字典项结构（兼容后端 LabelValueState / DictItem） */
 export interface DictOption<V extends string | number = string | number> {
   label: string
@@ -17,9 +20,9 @@ export interface DictManager {
   /** 批量加载多个字典 */
   loadDicts: (codes: readonly string[], force?: boolean) => Promise<Record<string, DictOption[]>>
   /** 根据值查找字典项（字符串宽松比对，兼容后端数字/字符串混用） */
-  getItem: (code: string, value: string | number | undefined | null) => DictOption | undefined
+  getItem: (code: string, value: DictValue) => DictOption | undefined
   /** 根据值查找展示文案 */
-  getLabel: (code: string, value: string | number | undefined | null, fallback?: string) => string
+  getLabel: (code: string, value: DictValue, fallback?: string) => string
   /** 清除指定或全部字典缓存 */
   clearDict: (code?: string) => void
 }
@@ -75,7 +78,7 @@ export function createDictManager(
     return Object.fromEntries(entries)
   }
 
-  function getItem(code: string, value: string | number | undefined | null): DictOption | undefined {
+  function getItem(code: string, value: DictValue): DictOption | undefined {
     if (value === undefined || value === null)
       return undefined
     const target = String(value)
@@ -84,7 +87,7 @@ export function createDictManager(
 
   function getLabel(
     code: string,
-    value: string | number | undefined | null,
+    value: DictValue,
     fallback = '',
   ): string {
     return getItem(code, value)?.label ?? fallback

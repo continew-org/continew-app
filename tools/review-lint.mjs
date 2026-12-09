@@ -27,6 +27,10 @@ const RESET = '\x1B[0m'
 
 const issues = []
 
+function relPath(file) {
+  return relative(ROOT, file).replaceAll('\\', '/')
+}
+
 function report(level, file, line, message) {
   issues.push({ level, file, line, message })
 }
@@ -73,7 +77,7 @@ function getSourceFiles() {
 
 function scanPackageJson(file) {
   const content = readFileSync(file, 'utf8')
-  const rel = relative(ROOT, file)
+  const rel = relPath(file)
   for (const match of content.matchAll(/"([^"]+)":\s*"(\^|~|>=?)[^"]+"/g)) {
     const [, dep, range] = match
     if (dep === 'node' || dep === 'pnpm')
@@ -100,7 +104,7 @@ function scanNetworkCalls(file, content, rel) {
 
 function scanVueFile(file) {
   const content = readFileSync(file, 'utf8')
-  const rel = relative(ROOT, file)
+  const rel = relPath(file)
 
   scanNetworkCalls(file, content, rel)
 
@@ -128,7 +132,7 @@ function scanVueFile(file) {
 
 function scanTsFile(file) {
   const content = readFileSync(file, 'utf8')
-  const rel = relative(ROOT, file)
+  const rel = relPath(file)
   scanNetworkCalls(file, content, rel)
 }
 
@@ -139,9 +143,9 @@ function scanTsFile(file) {
 function scanThemeTokens() {
   for (const appDir of getAppDirs()) {
     const tokenPath = join(appDir, 'src/styles/tokens.css')
-    const rel = relative(ROOT, tokenPath)
+    const rel = relPath(tokenPath)
     if (!existsSync(tokenPath)) {
-      report('warn', relative(ROOT, appDir), 0, '应用目录缺少 src/styles/tokens.css，已跳过暗色主题 token 冻结检查')
+      report('warn', relPath(appDir), 0, '应用目录缺少 src/styles/tokens.css，已跳过暗色主题 token 冻结检查')
       continue
     }
 
@@ -169,23 +173,27 @@ function scanEnvExamples() {
   for (const appDir of getAppDirs()) {
     const envExamplePath = join(appDir, '.env.example')
     if (!existsSync(envExamplePath)) {
-      report('warn', relative(ROOT, appDir), 0, '应用目录缺少 .env.example')
+      report('warn', relPath(appDir), 0, '应用目录缺少 .env.example')
       continue
     }
     const envContent = readFileSync(envExamplePath, 'utf8')
-    const declaredKeys = new Set(
-      [...envContent.matchAll(/^\s*(VITE_[A-Z0-9_]+)\s*=/gm)].map(m => m[1]),
-    )
+    const declaredKeys = new Set()
+    for (const line of envContent.split(/\r?\n/)) {
+      const match = /^[ \t]*(VITE_[A-Z0-9_]+)[ \t]*=/.exec(line)
+      if (match) {
+        declaredKeys.add(match[1])
+      }
+    }
 
     const codeFiles = walkDir(appDir, entry => /\.(u?vue|ts)$/.test(entry) && !entry.endsWith('.d.ts'))
     for (const file of codeFiles) {
       const content = readFileSync(file, 'utf8')
-      const rel = relative(ROOT, file)
+      const rel = relPath(file)
       for (const match of content.matchAll(/import\.meta\.env\.(VITE_[A-Z0-9_]+)/g)) {
         const key = match[1]
         if (!declaredKeys.has(key)) {
           const line = content.slice(0, match.index).split('\n').length
-          report('error', rel, line, `引用了环境变量 "${key}"，但未在 ${relative(ROOT, envExamplePath)} 中声明`)
+          report('error', rel, line, `引用了环境变量 "${key}"，但未在 ${relPath(envExamplePath)} 中声明`)
         }
       }
     }

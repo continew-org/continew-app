@@ -1,32 +1,50 @@
 const BASE64_ALPHABET = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/'
 
+function getBase64Padding(cleaned: string): number {
+  if (cleaned.endsWith('=='))
+    return 2
+  if (cleaned.endsWith('='))
+    return 1
+  return 0
+}
+
+function decodeBase64Char(char: string, allowPadding: boolean): number {
+  if (allowPadding && char === '=')
+    return 0
+  const index = BASE64_ALPHABET.indexOf(char)
+  if (index < 0) {
+    throw new Error('RSA 公钥包含非法 Base64 字符')
+  }
+  return index
+}
+
+function writeBase64Triple(out: Uint8Array, outIdx: number, triple: number): number {
+  let nextIdx = outIdx
+  for (const shift of [16, 8, 0]) {
+    if (nextIdx >= out.length)
+      break
+    out[nextIdx++] = (triple >> shift) & 0xFF
+  }
+  return nextIdx
+}
+
 function decodeBase64(input: string): Uint8Array {
   const cleaned = input.replace(/[^A-Z0-9+/=]/gi, '')
   if (cleaned.length % 4 !== 0) {
     throw new Error('RSA 公钥 Base64 格式无效')
   }
-  const padding = cleaned.endsWith('==') ? 2 : cleaned.endsWith('=') ? 1 : 0
+  const padding = getBase64Padding(cleaned)
   const byteLength = (cleaned.length / 4) * 3 - padding
   const out = new Uint8Array(byteLength)
   let outIdx = 0
 
   for (let i = 0; i < cleaned.length; i += 4) {
-    const c1 = BASE64_ALPHABET.indexOf(cleaned.charAt(i))
-    const c2 = BASE64_ALPHABET.indexOf(cleaned.charAt(i + 1))
-    const c3 = cleaned.charAt(i + 2) === '=' ? 0 : BASE64_ALPHABET.indexOf(cleaned.charAt(i + 2))
-    const c4 = cleaned.charAt(i + 3) === '=' ? 0 : BASE64_ALPHABET.indexOf(cleaned.charAt(i + 3))
-
-    if (c1 < 0 || c2 < 0 || c3 < 0 || c4 < 0) {
-      throw new Error('RSA 公钥包含非法 Base64 字符')
-    }
-
+    const c1 = decodeBase64Char(cleaned.charAt(i), false)
+    const c2 = decodeBase64Char(cleaned.charAt(i + 1), false)
+    const c3 = decodeBase64Char(cleaned.charAt(i + 2), true)
+    const c4 = decodeBase64Char(cleaned.charAt(i + 3), true)
     const triple = (c1 << 18) | (c2 << 12) | (c3 << 6) | c4
-    if (outIdx < byteLength)
-      out[outIdx++] = (triple >> 16) & 0xFF
-    if (outIdx < byteLength)
-      out[outIdx++] = (triple >> 8) & 0xFF
-    if (outIdx < byteLength)
-      out[outIdx++] = triple & 0xFF
+    outIdx = writeBase64Triple(out, outIdx, triple)
   }
 
   return out
@@ -52,15 +70,8 @@ function encodeBase64(bytes: Uint8Array): string {
 
 function encodeUtf8(text: string): Uint8Array {
   const bytes: number[] = []
-  for (let i = 0; i < text.length; i++) {
-    let code = text.charCodeAt(i)
-    if (code >= 0xD800 && code <= 0xDBFF && i + 1 < text.length) {
-      const low = text.charCodeAt(i + 1)
-      if (low >= 0xDC00 && low <= 0xDFFF) {
-        code = ((code - 0xD800) << 10) + (low - 0xDC00) + 0x10000
-        i++
-      }
-    }
+  for (const char of text) {
+    const code = char.codePointAt(0)!
     if (code < 0x80) {
       bytes.push(code)
     }
@@ -129,8 +140,8 @@ const BIGINT_BYTE_MASK = BigInt(0xFF)
 
 function bytesToBigInt(bytes: Uint8Array): bigint {
   let result = BIGINT_ZERO
-  for (let i = 0; i < bytes.length; i++) {
-    result = (result << BIGINT_EIGHT) | BigInt(bytes[i]!)
+  for (const byte of bytes) {
+    result = (result << BIGINT_EIGHT) | BigInt(byte)
   }
   return result
 }
@@ -214,23 +225,21 @@ function fillNonZeroRandomBytes(target: Uint8Array): void {
     ? (globalThis as { crypto?: { getRandomValues?: (arr: Uint8Array) => Uint8Array } }).crypto
     : undefined
 
-  let offset = 0
-  if (webCrypto && typeof webCrypto.getRandomValues === 'function') {
-    const pool = new Uint8Array(Math.max(target.length * 2, 32))
-    while (offset < target.length) {
-      webCrypto.getRandomValues(pool)
-      for (let i = 0; i < pool.length && offset < target.length; i++) {
-        const b = pool[i]!
-        if (b !== 0) {
-          target[offset++] = b
-        }
-      }
-    }
-    return
+  if (!webCrypto || typeof webCrypto.getRandomValues !== 'function') {
+    throw new Error('当前环境缺少密码学安全随机数生成器（crypto.getRandomValues）')
   }
 
+  let offset = 0
+  const pool = new Uint8Array(Math.max(target.length * 2, 32))
   while (offset < target.length) {
-    target[offset++] = Math.floor(Math.random() * 255) + 1
+    webCrypto.getRandomValues(pool)
+    for (const byte of pool) {
+      if (offset >= target.length)
+        break
+      if (byte !== 0) {
+        target[offset++] = byte
+      }
+    }
   }
 }
 

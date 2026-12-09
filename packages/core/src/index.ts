@@ -26,7 +26,7 @@ export type {
 } from './auth/session'
 
 export { createDictManager, useDict } from './composables/use-dict'
-export type { DictManager, DictOption, UseDictOptions, UseDictReturn } from './composables/use-dict'
+export type { DictManager, DictOption, DictValue, UseDictOptions, UseDictReturn } from './composables/use-dict'
 
 export { useList } from './composables/use-list'
 export type { ListFetchResult, PageResult, UseListOptions, UseListReturn } from './composables/use-list'

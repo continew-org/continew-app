@@ -59,6 +59,13 @@ function defaultResponseAdapter<T>(res: RawHttpResponse): T {
   })
 }
 
+function toApiError(err: unknown): ApiError {
+  if (err instanceof ApiError)
+    return err
+  const message = err instanceof Error ? err.message : '请求失败'
+  return new ApiError({ code: 'unknown_error', message })
+}
+
 function parseUploadData(raw: unknown): unknown {
   if (typeof raw !== 'string')
     return raw
@@ -250,6 +257,18 @@ export function createRequestor(options: RequestOptions): Requestor {
     return responseAdapter<T>(rawRes, ctx)
   }
 
+  async function retryAfterUnauthorized<T>(
+    runner: () => Promise<T>,
+    ctx: ResponseAdapterContext,
+  ): Promise<T> {
+    try {
+      return await runner()
+    }
+    catch (retryErr) {
+      return handleError(toApiError(retryErr), ctx, false)
+    }
+  }
+
   async function runWithUnauthorizedRetry<T>(
     path: string,
     method: AppHttpMethod | 'UPLOAD',
@@ -258,33 +277,22 @@ export function createRequestor(options: RequestOptions): Requestor {
   ): Promise<T> {
     const authGeneration = getAuthGeneration?.() ?? 0
     const ctx: ResponseAdapterContext = { path, method, config }
-    const canRecover = Boolean(onUnauthorized && !config.skipUnauthorizedHandler)
 
     try {
       return await runner()
     }
     catch (err) {
-      const apiError = err instanceof ApiError
-        ? err
-        : new ApiError({ code: 'unknown_error', message: err instanceof Error ? err.message : '请求失败' })
-
-      if (canRecover && apiError.isUnauthorized() && onUnauthorized) {
-        const recovered = await onUnauthorized({ error: apiError, path, authGeneration })
-        if (recovered) {
-          try {
-            return await runner()
-          }
-          catch (retryErr) {
-            const retryApiError = retryErr instanceof ApiError
-              ? retryErr
-              : new ApiError({ code: 'unknown_error', message: retryErr instanceof Error ? retryErr.message : '请求失败' })
-            return handleError(retryApiError, ctx, false)
-          }
-        }
-        throw apiError
+      const apiError = toApiError(err)
+      const canRecover = Boolean(onUnauthorized && !config.skipUnauthorizedHandler && apiError.isUnauthorized())
+      if (!canRecover || !onUnauthorized) {
+        return handleError(apiError, ctx, false)
       }
 
-      return handleError(apiError, ctx, false)
+      const recovered = await onUnauthorized({ error: apiError, path, authGeneration })
+      if (!recovered) {
+        throw apiError
+      }
+      return retryAfterUnauthorized(runner, ctx)
     }
   }
 

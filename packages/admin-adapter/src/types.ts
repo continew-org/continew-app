@@ -59,7 +59,8 @@ export interface SocialAuthAuthorizeResp {
 /** 登录 / 刷新响应 */
 export interface LoginResp {
   accessToken: string
-  tokenType: 'Bearer' | string
+  /** 令牌类型（如 Bearer） */
+  tokenType: string
   expiresIn: number
   refreshExpiresIn: number
   /** BODY 模式（移动端 / 小程序）返回 */

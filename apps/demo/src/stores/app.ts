@@ -2,6 +2,20 @@ import { defineStore } from 'pinia'
 import { ref } from 'vue'
 import { admin } from '@/api/admin'
 
+function applySiteOption(
+  map: Map<string, unknown>,
+  key: string,
+  target: { value: string },
+): void {
+  const raw = map.get(key)
+  if (typeof raw === 'string' && raw) {
+    target.value = raw
+  }
+  else if (typeof raw === 'number' && raw !== 0) {
+    target.value = String(raw)
+  }
+}
+
 export const useAppStore = defineStore('app', () => {
   const siteTitle = ref('ContiNew App')
   const siteDescription = ref('面向 ContiNew Admin 的 uni-app x 多端基础架子')
@@ -13,16 +27,10 @@ export const useAppStore = defineStore('app', () => {
       return
     try {
       const items = await admin.common.listSiteOptions()
-      const map = new Map(items.map(item => [item.label, item.value]))
-      const title = map.get('SITE_TITLE')
-      const desc = map.get('SITE_DESCRIPTION')
-      const copyright = map.get('SITE_COPYRIGHT')
-      if (title)
-        siteTitle.value = String(title)
-      if (desc)
-        siteDescription.value = String(desc)
-      if (copyright)
-        siteCopyright.value = String(copyright)
+      const map = new Map<string, unknown>(items.map(item => [item.label, item.value]))
+      applySiteOption(map, 'SITE_TITLE', siteTitle)
+      applySiteOption(map, 'SITE_DESCRIPTION', siteDescription)
+      applySiteOption(map, 'SITE_COPYRIGHT', siteCopyright)
       loaded.value = true
     }
     catch {
