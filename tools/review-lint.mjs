@@ -166,6 +166,34 @@ function scanThemeTokens() {
   }
 }
 
+function parseDeclaredEnvKeys(envExamplePath) {
+  const envContent = readFileSync(envExamplePath, 'utf8')
+  const declaredKeys = new Set()
+  for (const line of envContent.split(/\r?\n/)) {
+    const match = /^[ \t]*(VITE_[A-Z0-9_]+)[ \t]*=/.exec(line)
+    if (match) {
+      declaredKeys.add(match[1])
+    }
+  }
+  return declaredKeys
+}
+
+function scanAppEnvRefs(appDir, envExamplePath, declaredKeys) {
+  const envExampleRel = relPath(envExamplePath)
+  const codeFiles = walkDir(appDir, entry => /\.(u?vue|ts)$/.test(entry) && !entry.endsWith('.d.ts'))
+  for (const file of codeFiles) {
+    const content = readFileSync(file, 'utf8')
+    const rel = relPath(file)
+    for (const match of content.matchAll(/import\.meta\.env\.(VITE_[A-Z0-9_]+)/g)) {
+      const key = match[1]
+      if (!declaredKeys.has(key)) {
+        const line = content.slice(0, match.index).split('\n').length
+        report('error', rel, line, `引用了环境变量 "${key}"，但未在 ${envExampleRel} 中声明`)
+      }
+    }
+  }
+}
+
 /**
  * 环境变量同步检查（红线 11）：凡在 apps/<name> 代码中引用的 VITE_* 变量，必须同步声明在对应应用的 .env.example 中。
  */
@@ -176,27 +204,8 @@ function scanEnvExamples() {
       report('warn', relPath(appDir), 0, '应用目录缺少 .env.example')
       continue
     }
-    const envContent = readFileSync(envExamplePath, 'utf8')
-    const declaredKeys = new Set()
-    for (const line of envContent.split(/\r?\n/)) {
-      const match = /^[ \t]*(VITE_[A-Z0-9_]+)[ \t]*=/.exec(line)
-      if (match) {
-        declaredKeys.add(match[1])
-      }
-    }
-
-    const codeFiles = walkDir(appDir, entry => /\.(u?vue|ts)$/.test(entry) && !entry.endsWith('.d.ts'))
-    for (const file of codeFiles) {
-      const content = readFileSync(file, 'utf8')
-      const rel = relPath(file)
-      for (const match of content.matchAll(/import\.meta\.env\.(VITE_[A-Z0-9_]+)/g)) {
-        const key = match[1]
-        if (!declaredKeys.has(key)) {
-          const line = content.slice(0, match.index).split('\n').length
-          report('error', rel, line, `引用了环境变量 "${key}"，但未在 ${relPath(envExamplePath)} 中声明`)
-        }
-      }
-    }
+    const declaredKeys = parseDeclaredEnvKeys(envExamplePath)
+    scanAppEnvRefs(appDir, envExamplePath, declaredKeys)
   }
 }
 
